@@ -180,6 +180,7 @@ class Store:
         if self.get('history','1')=='1':
             with self.db: self.db.execute('INSERT INTO history(profile,service,url,created) VALUES(?,?,?,?)',(profile,service,url,utc()))
     def history(self,profile): return list(self.db.execute('SELECT * FROM history WHERE profile=? ORDER BY id DESC LIMIT 250',(profile,)))
+    def history_count(self,profile): return self.db.execute('SELECT COUNT(*) FROM history WHERE profile=?',(profile,)).fetchone()[0]
     def clear_history(self,profile):
         with self.db: self.db.execute('DELETE FROM history WHERE profile=?',(profile,))
     def log(self,kind,message):

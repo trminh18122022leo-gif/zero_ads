@@ -418,3 +418,19 @@ aside#sidebar.rail .sq-util-collapse:hover{background:linear-gradient(145deg,#48
 @media(prefers-reduced-motion:reduce){
   aside#sidebar.rail,.sq-side-utility,.sq-util-btn,.sq-liquid-bridge{transition:none!important}
 }
+
+/* Harmonize Electron Header & Background with Glassy Sidebar V10 */
+:root{
+  --bg:#0e111a;--surface:#171b29;--text:#f2f5fc;--muted:#9aa5c4;--line:rgba(148,170,224,.18);--accent:#8fa8ff;
+  --sq-glass-shell:rgba(20,24,38,.86);--sq-glass-reflection:rgba(148,176,245,.10);
+  --sq-functional:rgba(20,24,38,.90);--sq-edge:rgba(196,214,255,.15);--sq-label:#f2f5fc;--sq-secondary:#9aa5c4;
+}
+body.light{
+  --bg:#eef1f8;--surface:#ffffff;--text:#171a26;--muted:#5a637d;--line:rgba(120,136,184,.22);--accent:#5650d8;
+  --sq-glass-shell:rgba(244,246,252,.86);--sq-glass-reflection:rgba(255,255,255,.55);
+  --sq-functional:rgba(244,246,252,.88);--sq-edge:rgba(255,255,255,.92);--sq-label:#171a26;--sq-secondary:#5a637d;
+}
+header,body.light header{
+  background:linear-gradient(165deg,var(--sq-glass-reflection),transparent 65%),var(--sq-glass-shell)!important;
+  border-bottom:1px solid var(--sq-edge)!important;
+}

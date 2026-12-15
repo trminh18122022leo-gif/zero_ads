@@ -695,3 +695,156 @@ body.sq-embedded-hub main,
 body.sq-embedded-hub.collapsed main{margin-left:0!important;padding:8px 16px 24px 8px;max-width:none}
 body.sq-embedded-hub footer,
 body.sq-embedded-hub.collapsed footer{left:10px!important;right:16px;bottom:10px}
+
+/* ============================================================================
+   COLOR HARMONY & LIVING MOTION OVERRIDES (Glassy Sidebar V10 × Dashboard V18)
+   Unifies Dark & Light palette into cool sapphire-slate / mist-lavender glass
+   and adds living, interactive GPU-composited motion to charts, progress & hero.
+   ============================================================================ */
+body:not(.light){
+  --bg:#0e111a;
+  --surface:#171b29;
+  --raised:#23293f;
+  --soft:rgba(42,50,78,.68);
+  --ink:#f2f5fc;
+  --muted:#9aa5c4;
+  --sq-readable:#9aa5c4;
+  --line:rgba(148,170,224,.16);
+  --accent:#8fa8ff;
+  --blue:#9bb8ff;
+  --sq-focus:#8fa8ff;
+  --sq-content:rgba(23,27,41,.86);
+  --sq-card:rgba(24,29,44,.84);
+  --sq-rim:rgba(196,214,255,.15);
+  --glint:rgba(180,202,255,.08);
+  background-color:#0e111a;
+  background-image:
+    radial-gradient(ellipse 70% 52% at 84% 4%,rgba(98,132,224,.22),transparent 58%),
+    radial-gradient(ellipse 56% 48% at 12% 88%,rgba(126,96,220,.16),transparent 54%);
+}
+body.light{
+  --bg:#eef1f8;
+  --surface:#ffffff;
+  --raised:#e6ebf7;
+  --soft:#eceffa;
+  --ink:#171a26;
+  --muted:#5a637d;
+  --sq-readable:#5a637d;
+  --line:rgba(120,136,184,.20);
+  --accent:#5650d8;
+  --blue:#4a58d8;
+  --sq-focus:#625ce0;
+  --sq-content:rgba(255,255,255,.90);
+  --sq-card:rgba(255,255,255,.88);
+  --sq-rim:rgba(255,255,255,.96);
+  --glint:rgba(255,255,255,.68);
+  background-color:#eef1f8;
+  background-image:
+    radial-gradient(ellipse 68% 50% at 82% 4%,rgba(164,182,248,.34),transparent 58%),
+    radial-gradient(ellipse 56% 48% at 10% 88%,rgba(196,178,248,.28),transparent 54%);
+}
+
+/* Harmonized Hero & Bento Metric Palette */
+body:not(.light) .hero{
+  background:linear-gradient(118deg,#222b49 0%,#353e72 52%,#4f4385 100%);
+  border:1px solid rgba(196,214,255,.22);
+}
+body.light .hero{
+  background:linear-gradient(115deg,#f4f6fd 0%,#dfe6fb 56%,#d7cef6 100%);
+  color:#1c2138;
+  border:1px solid rgba(255,255,255,.96);
+}
+body:not(.light) .hero-art{
+  background:radial-gradient(ellipse at 34% 24%,#dbe5ff 0%,#8ea6f4 34%,#5e72c8 68%,#3e4a96 100%);
+  box-shadow:inset 14px 16px 28px rgba(255,255,255,.62),inset -16px -12px 32px rgba(30,38,88,.65),0 18px 40px rgba(72,96,204,.40);
+}
+body.light .hero-art{
+  background:radial-gradient(ellipse at 34% 24%,#ffffff 0%,#b8c8fa 34%,#8798e8 68%,#676fd0 100%);
+}
+body:not(.light) .metric.lavender{
+  background:linear-gradient(142deg,rgba(46,56,92,.72),rgba(23,27,41,.88));
+}
+body:not(.light) .metric::after{
+  background:linear-gradient(130deg,#9db6ff,#6278d8);
+}
+body:not(.light) .metric:nth-child(2)::after{
+  background:linear-gradient(130deg,#b8c4ff,#7784c8);
+}
+body:not(.light) .metric:nth-child(3)::after{
+  background:linear-gradient(130deg,#c9b4f4,#8a6fc8);
+}
+
+/* Interactive & Animated Platform Bar Chart */
+.sq-chart-col{
+  background:transparent!important;border:0!important;padding:4px 6px!important;
+  border-radius:16px;min-height:0!important;cursor:pointer;
+  transition:transform 240ms var(--sq-ease-spring),background 200ms ease!important;
+}
+.sq-chart-col:hover{
+  background:rgba(148,170,224,.10)!important;
+  transform:translateY(-3px)!important;
+}
+.sq-chart-col:hover .sq-bar-num{color:var(--accent);transform:scale(1.1)}
+.sq-bar-num{transition:color 180ms ease,transform 220ms var(--sq-ease-spring)}
+.sq-bar-track{
+  background:rgba(130,148,196,.12);
+  border:1px solid rgba(160,180,230,.12);
+  box-shadow:inset 0 2px 6px rgba(0,0,0,.14);
+}
+body.light .sq-bar-track{
+  background:rgba(130,148,196,.14);
+  border-color:rgba(130,148,196,.18);
+  box-shadow:inset 0 2px 5px rgba(40,56,110,.06);
+}
+.sq-bar-fill{
+  position:relative;overflow:hidden;
+  height:var(--sq-bar-h,18%);
+  background:linear-gradient(180deg,var(--sq-bar-c,#8fa8ff),color-mix(in srgb,var(--sq-bar-c,#8fa8ff) 64%,#14182a));
+}
+.sq-bar-fill.is-empty{opacity:.68}
+.sq-bar-fill::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(180deg,rgba(255,255,255,.42),transparent 65%);
+  pointer-events:none;
+}
+.sq-progress-track{
+  position:relative;
+  background:rgba(130,148,196,.14);
+  border:1px solid rgba(160,180,230,.12);
+}
+.sq-progress-track::after{
+  content:'';position:absolute;top:0;bottom:0;width:36%;left:-36%;
+  background:linear-gradient(90deg,transparent,rgba(155,184,255,.32),transparent);
+  pointer-events:none;
+}
+.sq-progress-fill{
+  background:linear-gradient(90deg,#6e86ff,#a78bfa,#38bdf8);
+  box-shadow:0 0 12px rgba(130,156,255,.45);
+}
+.sq-progress-fill.is-empty{box-shadow:none}
+
+@media(prefers-reduced-motion:no-preference){
+  .hero-art{animation:sq18-orb-float 7s ease-in-out infinite}
+  @keyframes sq18-orb-float{
+    0%,100%{transform:rotate(-28deg) translate3d(0,0,0)}
+    50%{transform:rotate(-25deg) translate3d(-4px,-7px,0)}
+  }
+  .sq-bar-fill.sq-bar-ready{
+    animation:sq18-bar-pulse 3.4s ease-in-out infinite;
+    animation-delay:var(--sq-bar-delay,0ms);
+  }
+  @keyframes sq18-bar-pulse{
+    0%,100%{transform:scaleY(1);filter:brightness(1)}
+    50%{transform:scaleY(1.09);filter:brightness(1.16)}
+  }
+  .sq-progress-track::after{
+    animation:sq18-track-sweep 3.2s var(--sq-ease-fluid) infinite;
+  }
+  @keyframes sq18-track-sweep{
+    0%{transform:translateX(0)}
+    100%{transform:translateX(390%)}
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .hero-art,.sq-bar-fill.sq-bar-ready,.sq-progress-track::after{animation:none!important}
+}

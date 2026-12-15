@@ -28,7 +28,7 @@ def dispatch(store, action, d):
     if action=='state':
         profiles=[dict(r) for r in store.profiles()]; p=int(d.get('profile') or profiles[0]['id'])
         if p not in [r['id'] for r in profiles]: p=profiles[0]['id']
-        return {'profile':p,'profiles':profiles,'items':[dict(r) for r in store.items(p)],'history':[dict(r) for r in store.history(p)],'events':[dict(r) for r in store.events()], 'engines':[{'key':k,'name':v['name'],'version':v['version'],'path':store.get('engine.'+k),'repo':v['repo'],'status':status} for (k,v),(_,status) in zip(PROVIDERS.items(),c.diagnostics())], 'historyEnabled':store.get('history','1')=='1','theme':store.get('theme','light'),'googleConfig':store.google_config()}
+        return {'profile':p,'profiles':profiles,'items':[dict(r) for r in store.items(p)],'history':[dict(r) for r in store.history(p)],'historyTotal':store.history_count(p),'events':[dict(r) for r in store.events()], 'engines':[{'key':k,'name':v['name'],'version':v['version'],'path':store.get('engine.'+k),'repo':v['repo'],'status':status} for (k,v),(_,status) in zip(PROVIDERS.items(),c.diagnostics())], 'historyEnabled':store.get('history','1')=='1','theme':store.get('theme','light'),'googleConfig':store.google_config()}
     if action=='google_config_get': return store.google_config()
     if action=='profile': store.add_profile(d['name']); return {'ok':True}
     if action=='configure': c.configure(d['engine'],d['path']); return {'ok':True}
