@@ -13,8 +13,14 @@ venv/
 user-data/
 profiles/
 *.sqlite
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
 *.db
 *.db-journal
 *.cookie
 cookies*
+.env
+.build-venv/
+build-work/
 runtime/media/

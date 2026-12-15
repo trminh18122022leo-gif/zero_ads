@@ -108,7 +108,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.archive_media(path)
         if path=='/oauth/spotify':
             return self.reply(410,{'error':'Spotify đã ngừng hỗ trợ.'})
-        if path==f'/session/{self.server.token}':
+        if secrets.compare_digest(path,f'/session/{self.server.token}'):
             raw=(WEB/'index.html').read_text(encoding='utf-8').replace('__SESSION_TOKEN__',self.server.token)
             return self.reply(200,raw.encode(),'text/html; charset=utf-8')
         files={'/fluid-motion.js':('fluid-motion.js','text/javascript; charset=utf-8'),'/media-tools.js':('media-tools.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8')}
@@ -168,6 +168,7 @@ class Handler(BaseHTTPRequestHandler):
         parts=path.split('/')
         if len(parts)!=6 or not secrets.compare_digest(parts[3],self.server.token):return self.reply(403,{'error':'Session invalid'})
         store=Store(self.server.root)
+        headers_sent=False
         try:
             r=archive.row(store,int(parts[4]),int(parts[5]));f=archive.object_path(store,r['digest']);n=f.stat().st_size
             if n!=r['bytes']:raise OSError('File size mismatch')
@@ -177,13 +178,14 @@ class Handler(BaseHTTPRequestHandler):
             with f.open('rb') as fp:
                 self.send_response(206 if partial else 200);self.send_header('Content-Type',r['mime']);self.send_header('Content-Length',str(end-start+1));self.send_header('Accept-Ranges','bytes');self.send_header('Cache-Control','private, no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer')
                 if partial:self.send_header('Content-Range',f'bytes {start}-{end}/{n}')
-                self.end_headers();fp.seek(start);left=end-start+1
+                self.end_headers();headers_sent=True;fp.seek(start);left=end-start+1
                 while left:
                     data=fp.read(min(archive.CHUNK,left))
                     if not data:break
                     self.wfile.write(data);left-=len(data)
-        except (BrokenPipeError,ConnectionResetError):pass
-        except (ValueError,OSError,sqlite3.Error):self.reply(404,{'error':'Media không khả dụng'})
+        except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):pass
+        except (ValueError,OSError,sqlite3.Error):
+            if not headers_sent: self.reply(404,{'error':'Media không khả dụng'})
         finally:store.close()
 
 def browser_app(url):
@@ -209,5 +211,5 @@ def main():
         else: browser_app(url)
     try:s.serve_forever()
     except KeyboardInterrupt:pass
-    finally:s.server_close()
+    finally:native.stop_all();s.server_close()
 if __name__=='__main__':main()

@@ -38,7 +38,7 @@ def add(store,path):
     raw=Path(str(path)).expanduser()
     if not raw.is_absolute():raise ValueError('Nhập đường dẫn tuyệt đối đến thư mục riêng của kho.')
     root=raw.resolve();dbroot=store.root.resolve()
-    if root==Path(root.anchor) or root==dbroot or dbroot.is_relative_to(root):raise ValueError('Không chọn thư mục gốc ổ đĩa hoặc thư mục chứa database.')
+    if root==Path(root.anchor) or root==dbroot or dbroot.is_relative_to(root) or root.is_relative_to(dbroot):raise ValueError('Không chọn thư mục gốc ổ đĩa hoặc thư mục chứa database.')
     for r in store.db.execute('SELECT id,path FROM storage_volumes'):
         other=Path(r['path'])
         if root==other:return r['id']

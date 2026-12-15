@@ -41,7 +41,13 @@ def create(source,destination,base=None):
         with archive.LOCK:
             db=sqlite3.connect(temp/'library.sqlite3')
             try:
-                store.db.backup(db);rows=db.execute('SELECT digest,bytes FROM archive_objects').fetchall()
+                store.db.backup(db)
+                # Strip local API/OAuth secrets from offline backups and reclaim freelist pages.
+                db.execute('PRAGMA secure_delete=ON')
+                db.execute("DELETE FROM settings WHERE key IN ('google.api_key','google.oauth_client_id','google.oauth_client_secret')")
+                db.commit()
+                db.execute('VACUUM')
+                rows=db.execute('SELECT digest,bytes FROM archive_objects').fetchall()
             finally:db.close()
             for digest,n in rows:
                 f=archive.object_path(store,digest);target=temp/'media'/digest[:2]/digest;target.parent.mkdir(parents=True,exist_ok=True)

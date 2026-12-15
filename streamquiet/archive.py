@@ -19,6 +19,14 @@ def canonical(raw):
         vid=parse_qs(p.query).get('v',[''])[0] if p.path=='/watch' else (re.fullmatch(r'/(?:shorts|live)/([\w-]{11})/?',p.path).group(1) if re.fullmatch(r'/(?:shorts|live)/([\w-]{11})/?',p.path) else '')
         if not re.fullmatch(r'[A-Za-z0-9_-]{11}',vid):raise ValueError('Cần link một video YouTube cụ thể.')
         return 'https://www.youtube.com/watch?v='+vid
+    if service=='soundcloud':
+        clean=p.path.rstrip('/')
+        if not clean or clean in ('/discover','/feed','/search','/signin'):raise ValueError('Cần link bài hát hoặc playlist SoundCloud cụ thể.')
+        return 'https://soundcloud.com'+clean
+    if service=='nhaccuatui':
+        clean=p.path.rstrip('/')
+        if not clean or clean in ('/tim-kiem',):raise ValueError('Cần link bài hát, playlist hoặc video NhacCuaTui cụ thể.')
+        return 'https://www.nhaccuatui.com'+clean
     if not re.fullmatch(r'/(track|episode)/[A-Za-z0-9]+/?',p.path):raise ValueError('Cần link bài hát hoặc tập podcast cụ thể.')
     return 'https://open.spotify.com'+p.path.rstrip('/')
 
@@ -67,8 +75,8 @@ def list_items(store,p,q='',offset=0):
     init(store);validate_profile(store,p)
     q=str(q)[:300];offset=max(0,int(offset))
     pattern='%'+q.replace('\\','\\\\').replace('%','\\%').replace('_','\\_')+'%'
-    rows=store.db.execute("SELECT i.*,o.bytes,o.mime FROM archive_items i JOIN archive_objects o USING(digest) WHERE i.profile=? AND (i.title LIKE ? ESCAPE '\\' OR i.source LIKE ? ESCAPE '\\' OR EXISTS(SELECT 1 FROM archive_aliases a WHERE a.item=i.id AND a.profile=i.profile AND a.source LIKE ? ESCAPE '\\')) ORDER BY i.id DESC LIMIT 51 OFFSET ?",(p,pattern,pattern,pattern,offset)).fetchall()
-    return {'items':[{**dict(r),'volume':storage.location(store,r['digest'])} for r in rows[:50]],'more':len(rows)>50,'offset':offset}
+    rows=store.db.execute("SELECT i.*,o.bytes,o.mime,COALESCE(l.volume,'default') AS volume FROM archive_items i JOIN archive_objects o USING(digest) LEFT JOIN storage_locations l ON l.digest=i.digest WHERE i.profile=? AND (i.title LIKE ? ESCAPE '\\' OR i.source LIKE ? ESCAPE '\\' OR EXISTS(SELECT 1 FROM archive_aliases a WHERE a.item=i.id AND a.profile=i.profile AND a.source LIKE ? ESCAPE '\\')) ORDER BY i.id DESC LIMIT 51 OFFSET ?",(p,pattern,pattern,pattern,offset)).fetchall()
+    return {'items':[dict(r) for r in rows[:50]],'more':len(rows)>50,'offset':offset}
 
 def stats(store,p):
     init(store);validate_profile(store,p)

@@ -32,6 +32,10 @@ class CoreTests(unittest.TestCase):
     def test_import_atomic(self):p=self.root/'bad.json';p.write_text(json.dumps({'format':'streamquiet.library.v1','items':[{'title':'A','url':'https://youtube.com/','category':'X'},{'title':'B','url':'file:///a','category':'X'}]}));self.assertRaises(ValueError,self.store.import_library,self.pid,p);self.assertFalse(self.store.items(self.pid))
     def test_launch_mock(self):p=self.root/'flow.exe';p.touch();p.chmod(0o755);m=Mock();c=Coordinator(self.store,launcher=m);c.configure('flow',p);c.launch('flow');m.assert_called_once_with([str(p)],cwd=str(p.parent),shell=False)
     def test_launch_invalid(self):p=self.root/'other.exe';p.touch();p.chmod(0o755);c=Coordinator(self.store);self.assertRaises(ValueError,c.configure,'flow',p)
+    def test_unc_path_rejected(self):
+        c=Coordinator(self.store)
+        self.assertRaises(ValueError,c.configure,'flow','\\\\evil.example\\share\\flow.exe')
+        self.assertRaises(ValueError,normalize_url,None)
     def test_release(self):m=Mock(return_value=True);Coordinator(self.store,opener=m).open_release('stream');m.assert_called_once_with('https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases/tag/v1.0.4')
     def test_diagnostics(self):self.assertEqual(len(Coordinator(self.store).diagnostics()),2)
 if __name__=='__main__':unittest.main()

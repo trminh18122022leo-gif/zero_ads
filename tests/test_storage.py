@@ -42,10 +42,19 @@ class StorageTests(unittest.TestCase):
     def test_offline_disk_no_silent_recreation(self):
         a=self.put();v=self.add();archive.relocate(self.s,self.p,a['id'],v);root=storage.root_for(self.s,v);root.rename(self.root/'disconnected');self.assertIsNone(archive.lookup(self.s,self.p,a['source'])['item']);self.assertFalse(root.exists());self.assertFalse(next(x for x in archive.stats(self.s,self.p)['volumes'] if x['id']==v)['online']);(self.root/'disconnected').rename(root);self.assertIsNotNone(archive.lookup(self.s,self.p,a['source'])['item'])
     def test_unsafe_root_rejected(self):
-        for p in ('relative',str(self.root),str(self.s.root)):
+        for p in ('relative',str(self.root),str(self.s.root),str(self.s.root/'nested-vol')):
             with self.assertRaises(ValueError):archive.add_volume(self.s,self.p,p)
         a=self.root/'notempty';a.mkdir();(a/'x').write_text('keep')
         with self.assertRaises(ValueError):archive.add_volume(self.s,self.p,a)
+    def test_backup_strips_google_secrets(self):
+        self.put()
+        self.s.set_google_config(api_key='AIzaSySecretBackupKey99999',client_id='9999-test.apps.googleusercontent.com',client_secret='GOCSPX-BackupSecret99999')
+        b=self.root/'backup-clean'
+        backup.create(self.s.root,b)
+        raw=(b/'library.sqlite3').read_bytes()
+        self.assertNotIn(b'AIzaSySecretBackupKey99999',raw)
+        self.assertNotIn(b'GOCSPX-BackupSecret99999',raw)
+        self.assertNotIn(b'9999-test.apps.googleusercontent.com',raw)
     def test_backup_restore_multiple_volumes(self):
         a=self.put();v=self.add();archive.relocate(self.s,self.p,a['id'],v);self.put(2,'https://youtu.be/1234567890a');b=self.root/'backup';dest=self.root/'restored';r=backup.create(self.s.root,b);self.assertEqual(r['objects'],2);self.assertEqual(backup.restore(b,dest),r)
         restored=Store(dest)

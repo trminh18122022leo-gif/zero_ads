@@ -64,4 +64,9 @@ class LiveTests(unittest.TestCase):
                 p=api('state')['profile'];self.assertTrue(api('live_status',profile=p)['youtubeConfigured']);r=api('live_read',profile=p,kind='youtube_video',arg=VID);self.assertEqual(r['data'][0]['title'],'Test video');self.assertNotIn('key',r)
                 with self.assertRaises(urllib.error.HTTPError):api('live_read',profile=999,kind='youtube_video',arg=VID)
             finally:s.shutdown();s.server_close();t.join()
+    def test_set_youtube_key_clears_error_cache(self):
+        l=Live(self.f.call,self.f.clock,'','client')
+        r1=l.read(1,'youtube_video',VID);self.assertEqual(r1['status'],'error')
+        l.set_youtube_key('valid-key')
+        r2=l.read(1,'youtube_video',VID);self.assertEqual(r2['status'],'fresh')
 if __name__=='__main__':unittest.main()

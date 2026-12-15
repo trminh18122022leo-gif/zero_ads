@@ -2,7 +2,7 @@
 from . import catalog
 from .core import search_url
 
-SOURCES = ('youtube', 'music')
+SOURCES = ('youtube', 'music', 'soundcloud', 'nhaccuatui')
 
 def request(store, live, profile, query, sources=None, offset=0):
     if not isinstance(query, str) or not 1 <= len(query.strip()) <= 160:
@@ -10,7 +10,7 @@ def request(store, live, profile, query, sources=None, offset=0):
     query = query.strip()
     if sources is None:
         sources = list(SOURCES)
-    if not isinstance(sources, list) or len(sources) > 2 or any(not isinstance(s, str) or s not in SOURCES for s in sources) or len(set(sources)) != len(sources):
+    if not isinstance(sources, list) or len(sources) > len(SOURCES) or any(not isinstance(s, str) or s not in SOURCES for s in sources) or len(set(sources)) != len(sources):
         raise ValueError('Nguồn tìm kiếm không hợp lệ.')
     if type(offset) is not int or not 0 <= offset <= 100000:
         raise ValueError('Trang không hợp lệ.')

@@ -50,6 +50,8 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(self.api('archive_stats')['objects'],0)
     def test_miss_import(self):
         r=self.api('archive_import_link',url='https://www.youtube.com/shorts/abcdefghijk');self.assertIsNone(r['item']);self.assertEqual(r['source'],'https://www.youtube.com/watch?v=abcdefghijk');self.assertEqual(self.api('archive_stats')['objects'],0)
+        sc=self.api('archive_import_link',url='https://soundcloud.com/artist/demo-track');self.assertEqual(sc['service'],'soundcloud');self.assertEqual(sc['url'],'https://soundcloud.com/artist/demo-track')
+        nct=self.api('archive_import_link',url='https://www.nhaccuatui.com/bai-hat/demo.abc123.html');self.assertEqual(nct['service'],'nhaccuatui');self.assertEqual(nct['url'],'https://www.nhaccuatui.com/bai-hat/demo.abc123.html')
     def test_invalid_url(self):
         for u in ['https://example.com/video','https://youtube.com/','https://youtube.com.evil.test/watch?v=abcdefghijk']:
             with self.assertRaises(urllib.error.HTTPError):self.api('archive_import_link',url=u)

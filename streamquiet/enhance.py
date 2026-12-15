@@ -51,8 +51,8 @@ def transfer_import(store,p,data):
         if len(title)>300 or len(cat)>80:raise ValueError('Dữ liệu quá dài')
         valid.append((p,title,service,url,cat,utc()))
     with store.db:
-        before=store.db.total_changes
+        before=store.db.execute('SELECT COUNT(*) FROM items WHERE profile=?',(p,)).fetchone()[0]
         store.db.executemany('INSERT OR IGNORE INTO items(profile,title,service,url,category,created) VALUES(?,?,?,?,?,?)',valid)
-        added=store.db.total_changes-before
+        added=store.db.execute('SELECT COUNT(*) FROM items WHERE profile=?',(p,)).fetchone()[0]-before
         store.db.execute('INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',('watchlist.'+str(p),','.join(ids)))
     return {'added':added,'watchlist':','.join(ids)}

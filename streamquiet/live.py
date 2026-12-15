@@ -61,6 +61,8 @@ class Live:
         with self.guard:
             self.yt_key=str(key or '').strip()
             self.provider_backoff.pop('youtube',None)
+            for k in list(self.cache):
+                if k[1].startswith('youtube'): self.cache.pop(k,None)
     def set_google_oauth(self,client_id):
         with self.guard:
             self.google_client_id=str(client_id or '').strip()

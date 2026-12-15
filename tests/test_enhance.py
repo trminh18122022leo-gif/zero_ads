@@ -32,6 +32,8 @@ class EnhanceTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.call('transfer_import',transfer=data)
         self.assertEqual(self.store.items(self.p),[]);self.assertEqual(self.store.get('watchlist.'+str(self.p)), '')
     def test_transfer_new_and_idempotent(self):
+        from streamquiet import catalog
+        catalog.init(self.store)
         self.store.save(self.p,'Original','https://youtu.be/abcdefghijk');data=self.call('transfer_export');self.assertEqual(self.call('transfer_import',profile=self.q,transfer=data)['added'],1);self.assertEqual(self.call('transfer_import',profile=self.q,transfer=data)['added'],0)
     def test_transfer_watchlist_capacity(self):
         self.store.set('watchlist.'+str(self.p),','.join(f'{i:011}' for i in range(50)));d={'format':'streamquiet.transfer.v1','watchlist':'abcdefghijk','items':[]}

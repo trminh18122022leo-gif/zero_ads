@@ -820,60 +820,139 @@ const SCRIPTLETS = [
     body: `function sqBraveYtSabrFix() {
   if (globalThis.__sqSabrFixInstalled || typeof globalThis.fetch !== 'function' || typeof ReadableStream !== 'function') return;
   globalThis.__sqSabrFixInstalled = true;
-  const reloadedVids = new Set();
+  let trackedVid = '';
+  let navTries = 0;
+  let lastResetAt = 0;
+  let confirmedPlayingVid = '';
+  let spaNavigating = false;
   const origFetch = globalThis.fetch;
+  function currentUrlVid() {
+    try { return new URLSearchParams(location.search).get('v') || ''; } catch { return ''; }
+  }
+  function syncVidBudget(vid) {
+    if (vid && vid !== trackedVid) {
+      trackedVid = vid;
+      navTries = 0;
+      lastResetAt = 0;
+      if (confirmedPlayingVid !== vid) confirmedPlayingVid = '';
+    }
+  }
+  document.addEventListener('yt-navigate-start', () => {
+    spaNavigating = true; navTries = 0; lastResetAt = 0; confirmedPlayingVid = '';
+  }, { passive: true });
+  document.addEventListener('yt-navigate-finish', () => {
+    spaNavigating = false; syncVidBudget(currentUrlVid());
+  }, { passive: true });
+  document.addEventListener('timeupdate', e => {
+    try {
+      const v = e.target;
+      if (!v || v.tagName !== 'VIDEO' || v.paused || v.currentTime < 0.08) return;
+      const p = document.querySelector('#movie_player, .html5-video-player');
+      if (p && (p.classList.contains('ad-showing') || p.classList.contains('ad-interrupting'))) return;
+      const pVid = p && p.getVideoData ? (p.getVideoData().video_id || '') : '';
+      const uVid = currentUrlVid();
+      if (uVid && (!pVid || pVid === uVid)) confirmedPlayingVid = uVid;
+    } catch {}
+  }, true);
   function isPremium() {
     try { return !!document.querySelector('#logo-icon [aria-label*="Premium"], ytd-topbar-logo-renderer[is-premium], ytmusic-logo[is-premium]'); } catch { return false; }
   }
-  function rewriteBackoff(buf) {
-    let found = false;
-    for (let i = 0; i < buf.length - 2; i++) {
-      if (buf[i] !== 0x20) continue;
-      let val = 0, shift = 0, j = i + 1;
-      while (j < buf.length && j - (i + 1) < 4) {
-        const b = buf[j];
-        val |= (b & 0x7f) << shift;
-        j++;
-        if ((b & 0x80) === 0) break;
-        shift += 7;
+  function hasPlaybackStarted() {
+    try {
+      const uVid = currentUrlVid();
+      if (uVid && confirmedPlayingVid === uVid) return true;
+      const p = document.querySelector('#movie_player, .html5-video-player');
+      const pVid = p && p.getVideoData ? (p.getVideoData().video_id || '') : '';
+      if (uVid && pVid && pVid !== uVid) return false;
+      const v = document.querySelector('video');
+      if (!v) return false;
+      if (uVid && pVid === uVid) {
+        if (v.currentTime > 0.05 && !v.paused && v.readyState >= 3) return true;
+        if (!(v.currentTime > 0) && v.buffered && v.buffered.length === 1 && v.buffered.start(0) === 0 && v.buffered.end(0) > 2 && v.readyState >= 3) return true;
       }
-      const len = j - (i + 1);
-      if (len >= 2 && len <= 4 && (buf[j - 1] & 0x80) === 0 && val > 500 && val < 100000) {
-        buf[i + 1] = 0x80 | 50;
-        for (let k = i + 2; k < j - 1; k++) buf[k] = 0x80;
-        buf[j - 1] = 0x00;
-        found = true;
-        i = j - 1;
+      return false;
+    } catch { return false; }
+  }
+  function readUmpVarint(buf, pos) {
+    if (pos >= buf.length) return null;
+    const b0 = buf[pos];
+    if (b0 < 0x80) return { val: b0, next: pos + 1 };
+    if (b0 < 0xc0 && pos + 1 < buf.length) return { val: (b0 & 0x3f) + (buf[pos + 1] << 6), next: pos + 2 };
+    if (b0 < 0xe0 && pos + 2 < buf.length) return { val: (b0 & 0x1f) + (buf[pos + 1] << 5) + (buf[pos + 2] << 13), next: pos + 3 };
+    if (b0 < 0xf0 && pos + 3 < buf.length) return { val: (b0 & 0x0f) + (buf[pos + 1] << 4) + (buf[pos + 2] << 12) + (buf[pos + 3] << 20), next: pos + 4 };
+    if (pos + 4 < buf.length) return { val: (buf[pos + 1] | (buf[pos + 2] << 8) | (buf[pos + 3] << 16) | (buf[pos + 4] << 24)) >>> 0, next: pos + 5 };
+    return null;
+  }
+  function rewriteBackoff(buf) {
+    if (hasPlaybackStarted()) return false;
+    let pos = 0;
+    const policySlices = [];
+    while (pos < buf.length) {
+      const t = readUmpVarint(buf, pos); if (!t) break;
+      const s = readUmpVarint(buf, t.next); if (!s) break;
+      const start = s.next, end = Math.min(buf.length, start + s.val);
+      if (t.val === 20 || t.val === 21 || t.val === 47 || t.val === 52 || t.val === 53 || t.val === 58) return false;
+      if (t.val === 35 && s.val > 0 && s.val <= 24) policySlices.push([start, end]);
+      pos = end;
+    }
+    let found = false;
+    for (const [start, end] of policySlices) {
+      for (let i = start; i < end - 2; i++) {
+        if (buf[i] !== 0x20) continue;
+        let val = 0, shift = 0, j = i + 1;
+        while (j < end && j - (i + 1) < 4) {
+          const b = buf[j];
+          val |= (b & 0x7f) << shift;
+          j++;
+          if ((b & 0x80) === 0) break;
+          shift += 7;
+        }
+        const len = j - (i + 1);
+        if (len >= 2 && len <= 4 && (buf[j - 1] & 0x80) === 0 && val > 500 && val < 100000) {
+          buf[i + 1] = 0x80 | 50;
+          for (let k = i + 2; k < j - 1; k++) buf[k] = 0x80;
+          buf[j - 1] = 0x00;
+          found = true;
+          i = j - 1;
+        }
       }
     }
     return found;
   }
   function triggerReset() {
     try {
-      const v = document.querySelector('video');
-      if (v && v.currentTime > 1.0) return;
+      if (spaNavigating || hasPlaybackStarted()) return;
       const p = document.querySelector('#movie_player, .html5-video-player');
       const vd = p && typeof p.getVideoData === 'function' ? p.getVideoData() : null;
-      const vid = (vd && vd.video_id) || new URLSearchParams(location.search).get('v');
-      if (!vid || reloadedVids.has(vid) || !p || typeof p.loadVideoById !== 'function') return;
-      reloadedVids.add(vid);
+      const uVid = currentUrlVid();
+      const pVid = vd && vd.video_id ? vd.video_id : '';
+      if (uVid && pVid && pVid !== uVid) return;
+      const vid = pVid || uVid;
+      if (!vid || !p || typeof p.loadVideoById !== 'function') return;
+      syncVidBudget(vid);
+      const now = Date.now();
+      if (navTries >= 1 || now - lastResetAt < 450) return;
+      navTries++;
+      lastResetAt = now;
       if (vd) try { vd.isInlinePlaybackNoAd = true; } catch {}
       try { if (typeof p.cancelPlayback === 'function') p.cancelPlayback(); } catch {}
       setTimeout(() => {
         try {
-          const cur = document.querySelector('video');
-          if (!cur || cur.currentTime < 0.5) p.loadVideoById(vid);
+          if (hasPlaybackStarted()) return;
+          const activeUrlVid = currentUrlVid();
+          if (activeUrlVid && activeUrlVid !== vid) return;
+          p.loadVideoById(vid);
         } catch {}
-      }, 80);
+      }, 70);
     } catch {}
   }
   globalThis.fetch = new Proxy(origFetch, {
     apply(target, thisArg, argList) {
       const reqUrl = typeof argList[0] === 'string' ? argList[0] : (argList[0] && argList[0].url) || '';
       const p = Reflect.apply(target, thisArg, argList);
-      if (!reqUrl.includes('googlevideo.com') || !reqUrl.includes('sabr=1') || isPremium()) return p;
+      if (!reqUrl.includes('googlevideo.com') || !reqUrl.includes('sabr=1') || isPremium() || hasPlaybackStarted()) return p;
       return p.then(resp => {
-        if (!resp || !resp.ok || !resp.body) return resp;
+        if (!resp || !resp.ok || !resp.body || hasPlaybackStarted()) return resp;
         const reader = resp.body.getReader();
         const chunks = [];
         let total = 0;
@@ -897,7 +976,7 @@ const SCRIPTLETS = [
                 if (passthrough) { ctrl.enqueue(value); return; }
                 chunks.push(value);
                 total += value.byteLength;
-                if (total > 1200) {
+                if (total > 512) {
                   passthrough = true;
                   for (const c of chunks) ctrl.enqueue(c);
                   chunks.length = 0;

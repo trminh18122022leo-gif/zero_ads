@@ -15,7 +15,9 @@ def executable(name):
     bundled=(Path(sys.executable).resolve().parent.parent/'media'/exe if getattr(sys,'frozen',False) else Path(__file__).resolve().parent.parent/'runtime'/'media'/exe)
     raw=os.getenv('SQ_'+name.upper()+'_EXE','').strip() or (str(bundled) if bundled.is_file() else shutil.which(name))
     if not raw:raise ValueError(f'Cần cài {name} và cấu hình SQ_{name.upper()}_EXE.')
+    if str(raw).startswith(('\\\\','//')):raise ValueError('Không hỗ trợ đường dẫn mạng UNC.')
     p=Path(raw).expanduser().resolve(strict=True)
+    if str(p).startswith(('\\\\','//')):raise ValueError('Không hỗ trợ đường dẫn mạng UNC.')
     if not p.is_file() or p.name.lower() not in (name,name+'.exe'):raise ValueError('Chọn file thực thi chính thức '+name)
     return str(p)
 
@@ -53,6 +55,19 @@ def stop(p):
                 PLAYER.kill();PLAYER.wait(timeout=1.5)
         PLAYER=None;PLAYER_OWNER=None
         return {'stopped':True}
+
+def stop_all():
+    """Stop any managed external player process on server shutdown."""
+    global PLAYER,PLAYER_OWNER
+    with PLAYER_LOCK:
+        if PLAYER is not None and PLAYER.poll() is None:
+            PLAYER.terminate()
+            try: PLAYER.wait(timeout=1.5)
+            except subprocess.TimeoutExpired:
+                PLAYER.kill()
+                try: PLAYER.wait(timeout=1.5)
+                except subprocess.TimeoutExpired: pass
+        PLAYER=None;PLAYER_OWNER=None
 
 def measure(store,p,id,runner=subprocess.run):
     f=media_path(store,p,id);exe=executable('ffmpeg')

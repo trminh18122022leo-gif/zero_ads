@@ -17,9 +17,9 @@ class UniversalTests(unittest.TestCase):
         if 'spotify.com' in url:return {'tracks':{'items':[{'name':'Piano Spotify','external_urls':{'spotify':'https://open.spotify.com/track/abc123'}}]}}
         return {'items':[{'id':{'videoId':'abcdefghijk'},'snippet':{'title':'Piano YouTube'}}]}
     def test_no_key_and_isolation(self):
-        r=request(self.store,self.live,self.p,'piano');self.assertEqual(len(r['local']['library']),1);self.assertEqual(r['local']['library'][0]['title'],'Piano cổ điển');self.assertEqual([g['status'] for g in r['groups']],['web']*2);self.assertEqual(self.calls,[]);self.assertIn('music.youtube.com/search',r['groups'][1]['url']);self.assertEqual(catalog.suggestions(self.store,self.p,'piano','all'),['piano']);self.assertEqual(catalog.suggestions(self.store,self.other,'piano','all'),[])
+        r=request(self.store,self.live,self.p,'piano');self.assertEqual(len(r['local']['library']),1);self.assertEqual(r['local']['library'][0]['title'],'Piano cổ điển');self.assertEqual([g['status'] for g in r['groups']],['web']*4);self.assertEqual(self.calls,[]);self.assertIn('music.youtube.com/search',r['groups'][1]['url']);self.assertIn('soundcloud.com/search',r['groups'][2]['url']);self.assertIn('nhaccuatui.com/tim-kiem',r['groups'][3]['url']);self.assertEqual(catalog.suggestions(self.store,self.p,'piano','all'),['piano']);self.assertEqual(catalog.suggestions(self.store,self.other,'piano','all'),[])
     def test_configured_and_cache(self):
-        self.live.yt_key='test';self.live.tokens[self.p]={'access_token':'test','expires':self.live.clock()+3600};r=request(self.store,self.live,self.p,'piano');self.assertEqual([g['status'] for g in r['groups']],['fresh','web']);self.assertEqual(r['groups'][0]['items'][0]['title'],'Piano YouTube');request(self.store,self.live,self.p,'piano');self.assertEqual(len(self.calls),1)
+        self.live.yt_key='test';self.live.tokens[self.p]={'access_token':'test','expires':self.live.clock()+3600};r=request(self.store,self.live,self.p,'piano');self.assertEqual([g['status'] for g in r['groups']],['fresh','web','web','web']);self.assertEqual(r['groups'][0]['items'][0]['title'],'Piano YouTube');request(self.store,self.live,self.p,'piano');self.assertEqual(len(self.calls),1)
     def test_provider_error_fallback(self):
         self.live.yt_key='test';self.live.transport=lambda *a,**kw:(_ for _ in ()).throw(ProviderError('HTTP 429',60));r=request(self.store,self.live,self.p,'piano');self.assertEqual(r['groups'][0]['status'],'error');self.assertIn('youtube.com/results',r['groups'][0]['url']);self.assertEqual(len(r['local']['library']),1)
     def test_page_only_local(self):
@@ -32,5 +32,5 @@ class UniversalTests(unittest.TestCase):
         server=LocalServer(self.tmp.name,self.live);t=threading.Thread(target=server.serve_forever,daemon=True);t.start()
         try:
             req=urllib.request.Request(server.origin+'/api',data=json.dumps({'action':'universal_search','profile':self.p,'query':'piano'}).encode(),headers={'Origin':server.origin,'X-StreamQuiet-Token':server.token,'Content-Type':'application/json'})
-            with urllib.request.urlopen(req,timeout=5) as response:self.assertEqual(len(json.load(response)['groups']),2)
+            with urllib.request.urlopen(req,timeout=5) as response:self.assertEqual(len(json.load(response)['groups']),4)
         finally:server.shutdown();server.server_close();t.join()

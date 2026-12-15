@@ -222,23 +222,69 @@ function installPlayerFilter() {
     }
   } catch {}
 
-  // Brave MPL-2.0 derived YouTube SABR backoff elimination (exact UMP Part 35 decoder).
-  // ONLY rewrites pure pre-roll ad-backoff UMP packets BEFORE video has buffered/started;
-  // NEVER interrupts or reloads a video that already has buffered frames or currentTime > 0.
+  // Brave MPL-2.0 derived YouTube SABR backoff elimination (exact UMP Part 35 decoder + SPA support).
+  // ONLY rewrites pure pre-roll ad-backoff UMP packets BEFORE current videoId has buffered/started;
+  // caps reset at 1 per videoId so a server-side ad countdown is never restarted twice, and guards against SPA races.
   try {
     if (!globalThis.__sqSabrFixInstalled && typeof globalThis.fetch === 'function' && typeof ReadableStream === 'function') {
       globalThis.__sqSabrFixInstalled = true;
-      const reloadedVids = new Set();
+      let trackedVid = '';
+      let navTries = 0;
+      let lastResetAt = 0;
+      let confirmedPlayingVid = '';
+      let spaNavigating = false;
       const origSabrFetch = globalThis.fetch;
+      const currentUrlVid = () => {
+        try { return new URLSearchParams(location.search).get('v') || ''; } catch { return ''; }
+      };
+      const syncVidBudget = vid => {
+        if (vid && vid !== trackedVid) {
+          trackedVid = vid;
+          navTries = 0;
+          lastResetAt = 0;
+          if (confirmedPlayingVid !== vid) confirmedPlayingVid = '';
+        }
+      };
+      document.addEventListener('yt-navigate-start', () => {
+        spaNavigating = true;
+        navTries = 0;
+        lastResetAt = 0;
+        confirmedPlayingVid = '';
+      }, { passive: true });
+      document.addEventListener('yt-navigate-finish', () => {
+        spaNavigating = false;
+        syncVidBudget(currentUrlVid());
+      }, { passive: true });
+      document.addEventListener('timeupdate', e => {
+        try {
+          const v = e.target;
+          if (!v || v.tagName !== 'VIDEO' || v.paused || v.currentTime < 0.08) return;
+          const p = document.querySelector('#movie_player, .html5-video-player');
+          if (p && (p.classList.contains('ad-showing') || p.classList.contains('ad-interrupting'))) return;
+          const pVid = p?.getVideoData?.()?.video_id || '';
+          const uVid = currentUrlVid();
+          if (uVid && (!pVid || pVid === uVid)) confirmedPlayingVid = uVid;
+        } catch {}
+      }, true);
+
       const isPremium = () => {
         try { return !!document.querySelector('#logo-icon [aria-label*="Premium"], ytd-topbar-logo-renderer[is-premium], ytmusic-logo[is-premium]'); } catch { return false; }
       };
       const hasPlaybackStarted = () => {
         try {
+          const uVid = currentUrlVid();
+          if (uVid && confirmedPlayingVid === uVid) return true;
+          const p = document.querySelector('#movie_player, .html5-video-player');
+          const pVid = p?.getVideoData?.()?.video_id || '';
+          // During SPA transition while player still holds the OLD video_id, treat new video as not started yet
+          if (uVid && pVid && pVid !== uVid) return false;
           const v = document.querySelector('video');
           if (!v) return false;
-          if (v.currentTime > 0 || v.readyState >= 2) return true;
-          return v.buffered && v.buffered.length > 0 && v.buffered.end(0) > 0;
+          if (uVid && pVid === uVid) {
+            if (v.currentTime > 0.05 && !v.paused && v.readyState >= 3) return true;
+            if (!(v.currentTime > 0) && v.buffered && v.buffered.length === 1 && v.buffered.start(0) === 0 && v.buffered.end(0) > 2 && v.readyState >= 3) return true;
+          }
+          return false;
         } catch {
           return false;
         }
@@ -256,8 +302,6 @@ function installPlayerFilter() {
         }
         return null;
       };
-      // Strictly parse UMP framing and rewrite field 4 (0x20 backoffTimeMs) ONLY inside
-      // a pure ad-backoff Part 35 (NEXT_REQUEST_POLICY, size <= 24, no media/steady-state parts).
       const rewriteAdBackoffUmp = buf => {
         if (hasPlaybackStarted()) return false;
         let pos = 0;
@@ -266,7 +310,6 @@ function installPlayerFilter() {
           const t = readUmpVarint(buf, pos); if (!t) break;
           const s = readUmpVarint(buf, t.next); if (!s) break;
           const start = s.next, end = Math.min(buf.length, start + s.val);
-          // Steady-state playing packets contain Part 20/21 (media), 47/52/53/58 (stream protection / playback state)
           if (t.val === 20 || t.val === 21 || t.val === 47 || t.val === 52 || t.val === 53 || t.val === 58) {
             return false;
           }
@@ -301,20 +344,32 @@ function installPlayerFilter() {
       };
       const triggerSabrReset = () => {
         try {
-          if (hasPlaybackStarted()) return false;
+          if (spaNavigating || hasPlaybackStarted()) return false;
           const p = document.querySelector('#movie_player, .html5-video-player');
           const vd = p && typeof p.getVideoData === 'function' ? p.getVideoData() : null;
-          const vid = (vd && vd.video_id) || new URLSearchParams(location.search).get('v');
-          if (!vid || reloadedVids.has(vid) || !p || typeof p.loadVideoById !== 'function') return false;
-          if (reloadedVids.size > 64) reloadedVids.clear();
-          reloadedVids.add(vid);
+          const uVid = currentUrlVid();
+          const pVid = vd && vd.video_id ? vd.video_id : '';
+          // On SPA navigation, wait until player's videoData matches the URL's videoId
+          if (uVid && pVid && pVid !== uVid) return false;
+          const vid = pVid || uVid;
+          if (!vid || !p || typeof p.loadVideoById !== 'function') return false;
+          syncVidBudget(vid);
+          const now = Date.now();
+          if (navTries >= 1 || now - lastResetAt < 450) return false;
+          navTries++;
+          lastResetAt = now;
           if (vd) try { vd.isInlinePlaybackNoAd = true; } catch {}
           try { if (typeof p.cancelPlayback === 'function') p.cancelPlayback(); } catch {}
           setTimeout(() => {
             try {
-              if (!hasPlaybackStarted()) p.loadVideoById(vid);
+              if (hasPlaybackStarted()) return;
+              const activeUrlVid = currentUrlVid();
+              if (activeUrlVid && activeUrlVid !== vid) return;
+              const curVd = typeof p.getVideoData === 'function' ? p.getVideoData() : null;
+              if (curVd) try { curVd.isInlinePlaybackNoAd = true; } catch {}
+              p.loadVideoById(vid);
             } catch {}
-          }, 80);
+          }, 70);
           return true;
         } catch {
           return false;
@@ -633,6 +688,141 @@ function runBraveScriptletCalls(calls) {
           if ((targetDelay < 0 || ms === targetDelay) && (!needle || matches(String(a[0]), needle))) {
             a[1] = Math.max(1, Math.round(ms * factor));
           }
+          return Reflect.apply(t, thisArg, a);
+        },
+      });
+    },
+    sqNanoSib(needle, delay, boost) {
+      const targetDelay = delay === '*' || !delay ? -1 : parseInt(delay, 10);
+      const factor = Math.max(0.02, Math.min(1, parseFloat(boost) || 0.05));
+      const orig = globalThis.setInterval;
+      globalThis.setInterval = new Proxy(orig, {
+        apply(t, thisArg, a) {
+          const ms = Number(a[1]) || 0;
+          if ((targetDelay < 0 || ms === targetDelay) && (!needle || matches(String(a[0]), needle))) {
+            a[1] = Math.max(10, Math.round(ms * factor));
+          }
+          return Reflect.apply(t, thisArg, a);
+        },
+      });
+    },
+    sqNostif(needle, delay) {
+      const targetDelay = delay !== undefined && delay !== '' ? parseInt(delay, 10) : NaN;
+      const orig = globalThis.setTimeout;
+      globalThis.setTimeout = new Proxy(orig, {
+        apply(t, thisArg, a) {
+          const fn = String(a[0] || ''), ms = Number(a[1]) || 0;
+          if ((!needle || matches(fn, needle)) && (Number.isNaN(targetDelay) || ms === targetDelay)) return 0;
+          return Reflect.apply(t, thisArg, a);
+        },
+      });
+    },
+    sqNosiif(needle, delay) {
+      const targetDelay = delay !== undefined && delay !== '' ? parseInt(delay, 10) : NaN;
+      const orig = globalThis.setInterval;
+      globalThis.setInterval = new Proxy(orig, {
+        apply(t, thisArg, a) {
+          const fn = String(a[0] || ''), ms = Number(a[1]) || 0;
+          if ((!needle || matches(fn, needle)) && (Number.isNaN(targetDelay) || ms === targetDelay)) return 0;
+          return Reflect.apply(t, thisArg, a);
+        },
+      });
+    },
+    sqNoFetchIf(propsToMatch) {
+      if (typeof globalThis.fetch !== 'function') return;
+      const raw = String(propsToMatch || '').trim();
+      const urlPart = raw.split(/\s+/).find(t => !t.includes(':') || t.startsWith('url:')) || '';
+      const urlPattern = urlPart.startsWith('url:') ? urlPart.slice(4) : urlPart;
+      if (!urlPattern) return;
+      const orig = globalThis.fetch;
+      globalThis.fetch = new Proxy(orig, {
+        apply(t, thisArg, a) {
+          const url = typeof a[0] === 'string' ? a[0] : (a[0] && a[0].url) || '';
+          if (matches(url, urlPattern)) return Promise.resolve(new Response('', { status: 200, statusText: 'OK' }));
+          return Reflect.apply(t, thisArg, a);
+        },
+      });
+    },
+    sqNoXhrIf(propsToMatch) {
+      if (typeof XMLHttpRequest === 'undefined') return;
+      const raw = String(propsToMatch || '').trim();
+      const urlPart = raw.split(/\s+/).find(t => !t.includes(':') || t.startsWith('url:')) || '';
+      const urlPattern = urlPart.startsWith('url:') ? urlPart.slice(4) : urlPart;
+      if (!urlPattern) return;
+      const blocked = new WeakSet();
+      const origOpen = XMLHttpRequest.prototype.open;
+      const origSend = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.open = new Proxy(origOpen, {
+        apply(t, thisArg, a) {
+          if (matches(String(a[1] || ''), urlPattern)) blocked.add(thisArg);
+          return Reflect.apply(t, thisArg, a);
+        },
+      });
+      XMLHttpRequest.prototype.send = new Proxy(origSend, {
+        apply(t, thisArg, a) {
+          if (blocked.has(thisArg)) {
+            try {
+              Object.defineProperty(thisArg, 'readyState', { value: 4, configurable: true });
+              Object.defineProperty(thisArg, 'status', { value: 200, configurable: true });
+              Object.defineProperty(thisArg, 'responseText', { value: '', configurable: true });
+              setTimeout(() => { try { thisArg.dispatchEvent(new Event('load')); } catch {} }, 0);
+            } catch {}
+            return;
+          }
+          return Reflect.apply(t, thisArg, a);
+        },
+      });
+    },
+    sqRemoveNodeText(nodeName, condition) {
+      if (!nodeName || !condition || typeof MutationObserver === 'undefined') return;
+      const target = String(nodeName).toUpperCase();
+      const scrub = el => {
+        if (el && el.tagName === target && matches(el.textContent || '', condition)) el.textContent = '';
+      };
+      const mo = new MutationObserver(muts => {
+        for (const m of muts) {
+          for (const n of m.addedNodes) {
+            if (n.nodeType !== 1) continue;
+            if (n.tagName === target) scrub(n);
+            else if (n.querySelectorAll) { try { for (const c of n.querySelectorAll(nodeName)) scrub(c); } catch {} }
+          }
+        }
+      });
+      const obsRoot = document.documentElement || document;
+      if (obsRoot) mo.observe(obsRoot, { childList: true, subtree: true });
+    },
+    sqRemoveAttr(tokens, selector) {
+      if (!tokens) return;
+      const attrs = String(tokens).split(/\s*\|\s*/).filter(Boolean);
+      const sel = selector || attrs.map(a => '[' + a + ']').join(',');
+      const run = () => { try { for (const el of document.querySelectorAll(sel)) for (const a of attrs) el.removeAttribute(a); } catch {} };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run, { once: true });
+      else run();
+    },
+    sqRemoveClass(tokens, selector) {
+      if (!tokens) return;
+      const classes = String(tokens).split(/\s*\|\s*/).filter(Boolean);
+      const sel = selector || classes.map(c => '.' + CSS.escape(c)).join(',');
+      const run = () => { try { for (const el of document.querySelectorAll(sel)) el.classList.remove(...classes); } catch {} };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run, { once: true });
+      else run();
+    },
+    sqAeld(typePattern, listenerPattern) {
+      if (typeof EventTarget === 'undefined') return;
+      const orig = EventTarget.prototype.addEventListener;
+      EventTarget.prototype.addEventListener = new Proxy(orig, {
+        apply(t, thisArg, a) {
+          if (matches(a[0], typePattern) && matches(String(a[1] || ''), listenerPattern)) return;
+          return Reflect.apply(t, thisArg, a);
+        },
+      });
+    },
+    sqNowoif(pattern) {
+      const orig = globalThis.open;
+      if (typeof orig !== 'function') return;
+      globalThis.open = new Proxy(orig, {
+        apply(t, thisArg, a) {
+          if (!pattern || matches(String(a[0] || ''), pattern)) return null;
           return Reflect.apply(t, thisArg, a);
         },
       });

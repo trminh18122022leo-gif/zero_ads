@@ -37,6 +37,7 @@ def data_dir():
     return Path(os.environ.get('XDG_DATA_HOME',str(Path.home()/'.local'/'share')))/'streamquiet'
 
 def normalize_url(raw):
+    if not isinstance(raw,str): raise ValueError('Nhập URL nội dung.')
     raw=raw.strip()
     if not raw: raise ValueError('Nhập URL nội dung.')
     if '://' not in raw: raw='https://'+raw
@@ -70,7 +71,10 @@ def search_url(service, query):
 
 def executable(path, key):
     if key not in PROVIDERS: raise ValueError('Engine không hợp lệ.')
-    p=Path(path).expanduser().resolve(strict=True)
+    raw_path=str(path or '').strip()
+    if raw_path.startswith(('\\\\','//')): raise ValueError('Không hỗ trợ đường dẫn mạng UNC.')
+    p=Path(raw_path).expanduser().resolve(strict=True)
+    if str(p).startswith(('\\\\','//')): raise ValueError('Không hỗ trợ đường dẫn mạng UNC.')
     if not p.is_file() or p.name.lower() not in {n.lower() for n in PROVIDERS[key]['names']}: raise ValueError('Chọn đúng file thực thi của engine.')
     if os.name=='nt' and p.suffix.lower()!='.exe': raise ValueError('Windows yêu cầu file .exe.')
     if os.name!='nt' and not os.access(p,os.X_OK): raise ValueError('File không có quyền thực thi.')
@@ -79,8 +83,12 @@ def executable(path, key):
 class Store:
     def __init__(self, root=None):
         self.root=Path(root or data_dir()); self.root.mkdir(parents=True,exist_ok=True)
-        self.db=sqlite3.connect(self.root/'library.sqlite3')
+        self.db=sqlite3.connect(self.root/'library.sqlite3',timeout=5.0)
         self.db.row_factory=sqlite3.Row
+        self.db.execute('PRAGMA journal_mode=WAL')
+        self.db.execute('PRAGMA synchronous=NORMAL')
+        self.db.execute('PRAGMA busy_timeout=5000')
+        self.db.execute('PRAGMA secure_delete=ON')
         self.db.execute('PRAGMA foreign_keys=ON')
         self.db.executescript('''CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS profiles(id INTEGER PRIMARY KEY,name TEXT UNIQUE NOT NULL);
