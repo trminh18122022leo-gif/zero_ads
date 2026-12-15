@@ -1,0 +1,125 @@
+{
+  "schema": "streamquiet.runtime-diagnostics.v1",
+  "timestamp": "2026-12-15T09:35:46.157Z",
+  "runtime": {
+    "node": "24.23.0",
+    "electron": "45.6.1",
+    "chrome": "156.0.8078.129",
+    "platform": "win32",
+    "arch": "x64"
+  },
+  "memoryMB": {
+    "rss": 67,
+    "heapUsed": 27.8,
+    "external": 8
+  },
+  "engine": {
+    "statusCode": "NATIVE_READY",
+    "state": "ready",
+    "engineName": "Brave Rust",
+    "quality": "native",
+    "nativeError": "",
+    "generation": 2,
+    "resourceReady": true,
+    "nativeResourceReady": true,
+    "scriptletCatalog": 23,
+    "redirectCatalog": 17,
+    "deserializedFromBin": false,
+    "startupMs": 23524,
+    "compileMs": 455,
+    "evaluated": 741,
+    "protectedSkipped": 0,
+    "matched": 111,
+    "redirected": 16,
+    "rewritten": 0,
+    "matchErrors": 0,
+    "cosmeticErrors": 0,
+    "proceduralRules": 0,
+    "proceduralStats": {
+      "supported": 0,
+      "unsupported": 11127,
+      "exceptions": 0,
+      "limited": 0,
+      "nativeBreakdown": {
+        "nativeScriptletsSupported": 7326,
+        "nativeScriptletsUnsupported": 1389,
+        "nativeCssHas": 1170,
+        "nativeProceduralActions": 1242,
+        "localProcedural": 0
+      }
+    },
+    "rollbackAvailable": true,
+    "diagnostics": {
+      "contexts": {
+        "provider": 741,
+        "other": 0,
+        "unknown": 0
+      },
+      "outcomes": {
+        "allowed": 614,
+        "blocked": 111,
+        "redirected": 16,
+        "rewritten": 0,
+        "unsupportedRedirect": 0,
+        "error": 0
+      },
+      "types": {
+        "other": 32,
+        "script": 91,
+        "image": 144,
+        "stylesheet": 31,
+        "font": 14,
+        "xmlhttprequest": 429
+      },
+      "matcherLatency": {
+        "samples": 741,
+        "meanMs": 0.21423292847472744,
+        "maxMs": 6.449699999997392
+      }
+    },
+    "listsAvailable": 7,
+    "listsTotal": 7,
+    "listsFailed": 0
+  },
+  "ads": {
+    "enabled": {
+      "youtube": true,
+      "spotify": true
+    },
+    "modes": {
+      "youtube": "advanced",
+      "spotify": "advanced"
+    },
+    "counts": {
+      "youtube": 111,
+      "spotify": 0
+    },
+    "redirected": {
+      "youtube": 16,
+      "spotify": 0
+    },
+    "rewritten": {
+      "youtube": 0,
+      "spotify": 0
+    },
+    "guarded": {
+      "youtube": 169,
+      "spotify": 0
+    },
+    "dispatcher": {
+      "youtube": {
+        "attached": true,
+        "handlers": [
+          "sq-adblock:youtube"
+        ],
+        "totalCalls": 910,
+        "errorCount": 0
+      }
+    }
+  },
+  "performance": {
+    "coldBootMs": 23527,
+    "warmBootMs": 332,
+    "warmDeserializedFromBin": true
+  }
+}

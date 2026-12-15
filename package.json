@@ -19,6 +19,9 @@
     "check:electron": "node desktop/electron-check.cjs",
     "test:lists:strict": "node desktop/check-lists.cjs --brave --resources",
     "test:foundation": "node --test desktop/foundation.test.cjs",
+    "test:parity": "node --test desktop/brave-parity.test.cjs",
+    "test:fixture": "electron desktop/local-fixture-test.cjs",
+    "test:accept": "electron desktop/acceptance-runner.cjs",
     "audit:rules": "node desktop/catalog-audit.cjs"
   },
   "devDependencies": {
@@ -35,6 +38,8 @@
     "files": [
       "desktop/**/*",
       "!desktop/*.test.cjs",
+      "!desktop/local-fixture-test.cjs",
+      "!desktop/acceptance-runner.cjs",
       "package.json",
       "!desktop/brave-runtime.cjs",
       "!desktop/install-brave.cjs"

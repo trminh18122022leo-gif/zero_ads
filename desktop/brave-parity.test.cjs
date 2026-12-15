@@ -217,11 +217,19 @@ test('player-filter-preload prunes /get_watch arrays, Response.text, XHR respons
   assert.equal(iframe.contentWindow.JSON.parse, vm.runInContext('JSON.parse', c));
   assert.equal(iframe.contentWindow.fetch, vm.runInContext('fetch', c));
 
-  // 4. CSP-safe runBraveScriptletCalls executes set-constant without eval
-  c.ytInitialPlayerResponse = { videoDetails: { videoId: 'v2' }, adSlots: [1] };
-  const ran = vm.runInContext('runBraveScriptletCalls([{ fn: "sqSetConstant", args: ["ytInitialPlayerResponse.adSlots", "undefined"] }])', c);
-  assert.equal(ran, 1);
-  assert.equal(c.ytInitialPlayerResponse.adSlots, undefined);
+  // 4. CSP-safe runBraveScriptletCalls chains multiple sqSetConstant calls on the same root without clobbering
+  const ran = vm.runInContext(`runBraveScriptletCalls([
+    { fn: "sqSetConstant", args: ["ytInitialPlayerResponse.adPlacements", "undefined"] },
+    { fn: "sqSetConstant", args: ["ytInitialPlayerResponse.adSlots", "undefined"] },
+    { fn: "sqSetConstant", args: ["ytInitialPlayerResponse.playerAds", "undefined"] }
+  ])`, c);
+  assert.equal(ran, 3);
+  c.freshIpr = structuredClone(player);
+  const iprCheck = vm.runInContext('globalThis.ytInitialPlayerResponse = freshIpr; ({ ap: ytInitialPlayerResponse.adPlacements, as: ytInitialPlayerResponse.adSlots, pa: ytInitialPlayerResponse.playerAds, vid: ytInitialPlayerResponse.videoDetails.videoId })', c);
+  assert.equal(iprCheck.ap, undefined);
+  assert.equal(iprCheck.as, undefined);
+  assert.equal(iprCheck.pa, undefined);
+  assert.equal(iprCheck.vid, 'vid1');
 });
 
 test('Unified WebRequest dispatcher prevents listener overwrite across multiple handlers', () => {

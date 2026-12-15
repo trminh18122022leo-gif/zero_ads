@@ -1,5 +1,6 @@
 'use strict';
-const {app,BrowserWindow,WebContentsView,ipcMain,shell,session,dialog,Menu}=require('electron');
+const {app,BrowserWindow,WebContentsView,ipcMain,shell,session,dialog,Menu,protocol}=require('electron');
+try{protocol?.registerSchemesAsPrivileged?.([{scheme:'sq-res',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true,bypassCSP:true}}]);}catch{}
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {spawn}=require('node:child_process');

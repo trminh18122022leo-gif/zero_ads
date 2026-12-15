@@ -346,14 +346,21 @@ function runBraveScriptletCalls(calls) {
           try { Object.defineProperty(owner, prop, { configurable: true, enumerable: desc ? desc.enumerable : true, get() { return constant; }, set() {} }); } catch {}
           return;
         }
-        let cur = owner[prop];
+        const prevGet = desc && typeof desc.get === 'function' ? desc.get : null;
+        const prevSet = desc && typeof desc.set === 'function' ? desc.set : null;
+        let cur = prevGet ? prevGet.call(owner) : owner[prop];
         if (cur && typeof cur === 'object') trap(cur, idx + 1);
         try {
           Object.defineProperty(owner, prop, {
             configurable: true,
             enumerable: desc ? desc.enumerable : true,
-            get() { return cur; },
-            set(v) { cur = v; if (v && typeof v === 'object') trap(v, idx + 1); },
+            get() { return prevGet ? prevGet.call(this) : cur; },
+            set(v) {
+              if (prevSet) prevSet.call(this, v);
+              else cur = v;
+              const next = prevGet ? prevGet.call(this) : v;
+              if (next && typeof next === 'object') trap(next, idx + 1);
+            },
           });
         } catch {}
       }

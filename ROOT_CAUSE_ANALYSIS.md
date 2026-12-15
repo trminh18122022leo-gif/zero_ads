@@ -72,3 +72,17 @@ Executed real public YouTube & YouTube Music sessions inside Electron `45.6.1` u
 
 ### RC-7 (Medium): Filter Distribution & HTTP Resilience
 - `bounded-http.cjs` rejects gzip/br encoding and safe 301/302 HTTPS redirects, lacks retry with exponential backoff, and StreamQuiet has no bundled bootstrap filter list for offline cold starts.
+
+---
+
+## 4. Additional Live-Discovered Root Causes (Found During Verification Loop)
+
+### RC-8 (Critical — Found in Post-Fix Live Acceptance Run #1): Multiple `set-constant` Scriptlets Clobbered Shared Root Property Descriptor
+- **Mechanism:** `uAssets` registers 3 separate `##+js(set, ytInitialPlayerResponse.<field>, undefined)` rules (`playerAds`, `adPlacements`, `adSlots`). Calling `Object.defineProperty(globalThis, 'ytInitialPlayerResponse', ...)` sequentially without chaining the previous getter/setter caused the 3rd rule (`playerAds`) to overwrite `installPlayerFilter()`'s `prune()` setter AND the `adPlacements` / `adSlots` traps.
+- **Evidence:** Live CDP inspection of `9bZkp7q19f0` showed `iprPlayerAdsDesc.hasGet === true` while `iprPlaceDesc.hasGet === false` and `iprLens.ap === 1`.
+- **Fix:** Chained `prevGet` / `prevSet` descriptors in `sqSetConstant` (`desktop/scriptlet-catalog.cjs` and `desktop/player-filter-preload.cjs`) and added a dedicated regression test in `desktop/brave-parity.test.cjs`. Re-inspection confirmed `iprLens: { ap: null, as: null, pa: null }` and `adShowing: false`.
+
+### RC-9 (High — Found in Real Electron 45.6.1 Browser Fixture): Chromium `ERR_UNSAFE_REDIRECT` on `https://` -> `data:` Redirects
+- **Mechanism:** Chromium 134+/Electron 45 blocks `webRequest.onBeforeRequest` redirects from `https://` subresources to `data:` URLs (`s.onerror`, `redirectStubRan: false`), preventing `doubleclick_instream_ad_status.js` and `noop.js` redirects from executing in real pages.
+- **Fix:** Registered read-only privileged local protocol `sq-res://local/<name>` in `desktop/main.cjs`, `desktop/content-resources.cjs`, and `desktop/ads.cjs`. Verified `redirectEvent: "onload"` and `redirectStubRan: true` in `desktop/local-fixture-test.cjs` and `redirected: 19` in live YouTube sessions.
+

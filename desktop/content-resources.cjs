@@ -86,7 +86,7 @@ const ALLOWED_REDIRECT_TYPES = Object.freeze({
   'video/mp4': ['media', 'xhr', 'xmlhttprequest', 'other'],
 });
 
-function safeRedirect(redirect, type) {
+function matchEntryForDataUrl(redirect) {
   const raw = typeof redirect === 'string' ? redirect : redirect?.dataUrl;
   if (typeof raw !== 'string' || raw.length > 16384 || !raw.startsWith('data:')) return null;
   const m = /^data:([^;,]+)(;charset=[^;,]+)?(;base64)?,(.*)$/is.exec(raw);
@@ -98,15 +98,60 @@ function safeRedirect(redirect, type) {
   } catch {
     return null;
   }
-  const match = entries.find(e => {
+  const entry = entries.find(e => {
     const entryMime = e.contentType.split(';')[0];
     const mimeOk = entryMime === mime || (entryMime === 'text/xml' && mime === 'application/xml');
     if (!mimeOk) return false;
     const expected = e.contentType.includes('base64') ? Buffer.from(e.body, 'base64') : Buffer.from(e.body);
     return body.equals(expected);
   });
-  if (!match) return null;
-  return ALLOWED_REDIRECT_TYPES[mime]?.includes(type) ? raw : null;
+  return entry ? { entry, mime, raw } : null;
+}
+
+function safeRedirect(redirect, type) {
+  const matched = matchEntryForDataUrl(redirect);
+  if (!matched) return null;
+  return ALLOWED_REDIRECT_TYPES[matched.mime]?.includes(type) ? matched.raw : null;
+}
+
+const protocolSessions = new WeakSet();
+const entryByName = new Map(entries.map(e => [e.name, e]));
+
+function registerProtocol(ses) {
+  if (!ses?.protocol || typeof ses.protocol.handle !== 'function') return false;
+  if (protocolSessions.has(ses)) return true;
+  try {
+    ses.protocol.handle('sq-res', req => {
+      try {
+        const u = new URL(req.url);
+        if (u.hostname !== 'local') return new Response('Not Found', { status: 404 });
+        const name = u.pathname.replace(/^\/+/, '');
+        const entry = entryByName.get(name);
+        if (!entry) return new Response('Not Found', { status: 404 });
+        const mime = entry.contentType.split(';')[0];
+        const body = entry.contentType.includes('base64') ? Buffer.from(entry.body, 'base64') : Buffer.from(entry.body, 'utf8');
+        return new Response(body, {
+          status: 200,
+          headers: {
+            'Content-Type': mime,
+            'Access-Control-Allow-Origin': '*',
+            'Cache-Control': 'public, max-age=3600',
+          },
+        });
+      } catch {
+        return new Response('Bad Request', { status: 400 });
+      }
+    });
+    protocolSessions.add(ses);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function protocolRedirectFor(dataUrl) {
+  const matched = matchEntryForDataUrl(dataUrl);
+  return matched ? 'sq-res://local/' + matched.entry.name : null;
 }
 
 const allowedHosts = new Set(['www.youtube.com', 'youtube.com', 'm.youtube.com', 'music.youtube.com']);
@@ -132,6 +177,8 @@ module.exports = {
   setupNative,
   setup,
   safeRedirect,
+  registerProtocol,
+  protocolRedirectFor,
   compileProcedural,
   forPage,
   hostFor,

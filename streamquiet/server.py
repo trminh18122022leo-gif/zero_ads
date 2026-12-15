@@ -109,7 +109,12 @@ class Handler(BaseHTTPRequestHandler):
             f,typ=files[path];return self.reply(200,(WEB/f).read_bytes(),typ)
         self.reply(404,{'error':'Not found'})
     def do_POST(self):
-        if not self.host_ok() or self.headers.get('Origin')!=self.server.origin or not secrets.compare_digest(self.headers.get('X-StreamQuiet-Token',''),self.server.token): return self.reply(403,{'error':'Session invalid'})
+        if not self.host_ok() or self.headers.get('Origin')!=self.server.origin or not secrets.compare_digest(self.headers.get('X-StreamQuiet-Token',''),self.server.token):
+            try:
+                drain=int(self.headers.get('Content-Length','0'))
+                if 0<drain<=65536: self.rfile.read(drain)
+            except Exception: pass
+            return self.reply(403,{'error':'Session invalid'})
         if urlsplit(self.path).path=='/archive/upload': return self.archive_upload()
         if self.path!='/api' or self.headers.get_content_type()!='application/json': return self.reply(400,{'error':'Request invalid'})
         try:

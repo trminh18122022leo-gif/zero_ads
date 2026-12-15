@@ -163,18 +163,22 @@ const SCRIPTLETS = [
       } catch {}
       return;
     }
-    let current = owner[prop];
+    const desc = Object.getOwnPropertyDescriptor(owner, prop);
+    if (desc && !desc.configurable) return;
+    const prevGet = desc && typeof desc.get === 'function' ? desc.get : null;
+    const prevSet = desc && typeof desc.set === 'function' ? desc.set : null;
+    let current = prevGet ? prevGet.call(owner) : owner[prop];
     if (current && typeof current === 'object') trap(current, idx + 1);
     try {
-      const desc = Object.getOwnPropertyDescriptor(owner, prop);
-      if (desc && !desc.configurable) return;
       Object.defineProperty(owner, prop, {
         configurable: true,
         enumerable: desc ? desc.enumerable : true,
-        get() { return current; },
+        get() { return prevGet ? prevGet.call(this) : current; },
         set(val) {
-          current = val;
-          if (val && typeof val === 'object') trap(val, idx + 1);
+          if (prevSet) prevSet.call(this, val);
+          else current = val;
+          const next = prevGet ? prevGet.call(this) : val;
+          if (next && typeof next === 'object') trap(next, idx + 1);
         },
       });
     } catch {}

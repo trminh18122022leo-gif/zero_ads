@@ -3,6 +3,7 @@
 // Deliberately preserves media CDN streams, mainFrame navigation, and auth/DRM hosts.
 const { protectedRequest } = require('./filter-engine.cjs');
 const { getDispatcher } = require('./webrequest-dispatcher.cjs');
+const Resources = require('./content-resources.cjs');
 
 const rules = Object.freeze({
   youtube: Object.freeze(['doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'adservice.google.com', 'pagead.l.google.com']),
@@ -76,6 +77,7 @@ function createController(initial, onChange = () => {}, options = {}) {
 
   function attach(ses, service) {
     if (!Object.hasOwn(enabled, service) || registered.has(ses)) return;
+    const hasSqRes = Resources.registerProtocol(ses);
     const dispatcher = getDispatcher(ses);
     const handlerId = 'sq-adblock:' + service;
     dispatcher.register(handlerId, d => {
@@ -90,8 +92,12 @@ function createController(initial, onChange = () => {}, options = {}) {
               : { cancel: advanced.match(d, options.sourceFor?.(d)) };
             if (result.cancel) host = new URL(d.url).hostname;
             if (result.redirectURL) {
-              redirectURL = result.redirectURL;
               isRewrite = result.rewritten === true;
+              if (!isRewrite && hasSqRes && result.redirectURL.startsWith('data:')) {
+                redirectURL = Resources.protocolRedirectFor(result.redirectURL) || result.redirectURL;
+              } else {
+                redirectURL = result.redirectURL;
+              }
             }
           } else {
             host = classify(service, d);
