@@ -811,6 +811,154 @@ const SCRIPTLETS = [
   } catch {}
 }`
   },
+  {
+    // Derived from Brave Software's brave-yt-sabr-fix.js (MPL-2.0, brave/adblock-resources)
+    name: 'brave-yt-sabr-fix.js',
+    aliases: [],
+    permission: PERMISSIONS.BRAVE_TRUSTED,
+    dependencies: [],
+    body: `function sqBraveYtSabrFix() {
+  if (globalThis.__sqSabrFixInstalled || typeof globalThis.fetch !== 'function' || typeof ReadableStream !== 'function') return;
+  globalThis.__sqSabrFixInstalled = true;
+  const reloadedVids = new Set();
+  const origFetch = globalThis.fetch;
+  function isPremium() {
+    try { return !!document.querySelector('#logo-icon [aria-label*="Premium"], ytd-topbar-logo-renderer[is-premium], ytmusic-logo[is-premium]'); } catch { return false; }
+  }
+  function rewriteBackoff(buf) {
+    let found = false;
+    for (let i = 0; i < buf.length - 2; i++) {
+      if (buf[i] !== 0x20) continue;
+      let val = 0, shift = 0, j = i + 1;
+      while (j < buf.length && j - (i + 1) < 4) {
+        const b = buf[j];
+        val |= (b & 0x7f) << shift;
+        j++;
+        if ((b & 0x80) === 0) break;
+        shift += 7;
+      }
+      const len = j - (i + 1);
+      if (len >= 2 && len <= 4 && (buf[j - 1] & 0x80) === 0 && val > 500 && val < 100000) {
+        buf[i + 1] = 0x80 | 50;
+        for (let k = i + 2; k < j - 1; k++) buf[k] = 0x80;
+        buf[j - 1] = 0x00;
+        found = true;
+        i = j - 1;
+      }
+    }
+    return found;
+  }
+  function triggerReset() {
+    try {
+      const v = document.querySelector('video');
+      if (v && v.currentTime > 1.0) return;
+      const p = document.querySelector('#movie_player, .html5-video-player');
+      const vd = p && typeof p.getVideoData === 'function' ? p.getVideoData() : null;
+      const vid = (vd && vd.video_id) || new URLSearchParams(location.search).get('v');
+      if (!vid || reloadedVids.has(vid) || !p || typeof p.loadVideoById !== 'function') return;
+      reloadedVids.add(vid);
+      if (vd) try { vd.isInlinePlaybackNoAd = true; } catch {}
+      try { if (typeof p.cancelPlayback === 'function') p.cancelPlayback(); } catch {}
+      setTimeout(() => {
+        try {
+          const cur = document.querySelector('video');
+          if (!cur || cur.currentTime < 0.5) p.loadVideoById(vid);
+        } catch {}
+      }, 80);
+    } catch {}
+  }
+  globalThis.fetch = new Proxy(origFetch, {
+    apply(target, thisArg, argList) {
+      const reqUrl = typeof argList[0] === 'string' ? argList[0] : (argList[0] && argList[0].url) || '';
+      const p = Reflect.apply(target, thisArg, argList);
+      if (!reqUrl.includes('googlevideo.com') || !reqUrl.includes('sabr=1') || isPremium()) return p;
+      return p.then(resp => {
+        if (!resp || !resp.ok || !resp.body) return resp;
+        const reader = resp.body.getReader();
+        const chunks = [];
+        let total = 0;
+        let passthrough = false;
+        const stream = new ReadableStream({
+          async pull(ctrl) {
+            try {
+              while (true) {
+                const { done, value } = await reader.read();
+                if (done) {
+                  if (!passthrough && total > 0) {
+                    const merged = new Uint8Array(total);
+                    let off = 0;
+                    for (const c of chunks) { merged.set(c, off); off += c.byteLength; }
+                    if (rewriteBackoff(merged)) triggerReset();
+                    ctrl.enqueue(merged);
+                  }
+                  ctrl.close();
+                  return;
+                }
+                if (passthrough) { ctrl.enqueue(value); return; }
+                chunks.push(value);
+                total += value.byteLength;
+                if (total > 1200) {
+                  passthrough = true;
+                  for (const c of chunks) ctrl.enqueue(c);
+                  chunks.length = 0;
+                  return;
+                }
+              }
+            } catch (e) { ctrl.error(e); }
+          },
+          cancel(reason) { return reader.cancel(reason); },
+        });
+        const out = new Response(stream, { status: resp.status, statusText: resp.statusText, headers: resp.headers });
+        try { Object.defineProperty(out, 'url', { value: resp.url }); } catch {}
+        return out;
+      });
+    },
+  });
+}`
+  },
+  {
+    // Derived from Brave Software's brave-youtube-navigation-fix.js (MPL-2.0, brave/adblock-resources)
+    name: 'brave-youtube-navigation-fix.js',
+    aliases: [],
+    permission: PERMISSIONS.BRAVE_TRUSTED,
+    dependencies: [],
+    body: `function sqBraveYtNavFix() {
+  if (globalThis.__sqYtNavFixInstalled) return;
+  globalThis.__sqYtNavFixInstalled = true;
+  document.addEventListener('yt-navigate-finish', () => {
+    try {
+      const p = document.querySelector('#movie_player');
+      const v = document.querySelector('video');
+      if (p && v && v.paused && v.readyState >= 2 && location.pathname === '/watch') {
+        v.play().catch(() => {});
+      }
+    } catch {}
+  }, { passive: true });
+}`
+  },
+  {
+    // Derived from Brave Software's brave-youtube-playback-speed-fix.js (MPL-2.0, brave/adblock-resources)
+    name: 'brave-youtube-playback-speed-fix.js',
+    aliases: [],
+    permission: PERMISSIONS.BRAVE_TRUSTED,
+    dependencies: [],
+    body: `function sqBraveYtSpeedFix() {
+  if (globalThis.__sqYtSpeedFixInstalled) return;
+  globalThis.__sqYtSpeedFixInstalled = true;
+  let lastRate = 1;
+  document.addEventListener('ratechange', e => {
+    if (e.target && e.target.tagName === 'VIDEO' && Number.isFinite(e.target.playbackRate)) {
+      lastRate = e.target.playbackRate;
+    }
+  }, true);
+  document.addEventListener('yt-navigate-finish', () => {
+    try {
+      const v = document.querySelector('video');
+      if (v && lastRate !== 1 && v.playbackRate === 1) v.playbackRate = lastRate;
+    } catch {}
+  }, { passive: true });
+}`
+  },
 ];
 
 function toNativeResources() {

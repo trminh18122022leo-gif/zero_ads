@@ -9,8 +9,9 @@ with sync_playwright() as p:
     h=(DESK/'toolbar.html').read_text();h=re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>','',h);h=re.sub(r'<link rel="stylesheet"[^>]*>','<style>'+(DESK/'toolbar.css').read_text()+'</style>',h);h=re.sub(r'<script src="[^"]+" defer></script>','',h);page.set_content(h)
     page.evaluate('''() => {window.calls=[];window.sq={command:msg=>calls.push(msg),onStatus:fn=>window.statusFn=fn,onError:fn=>window.errorFn=fn};window.emit=(id,extra={})=>statusFn({active:id,hubReady:true,hubState:'ready',title:'YouTube · Video đang xem',plans:{youtube:'unknown'},ads:{enabled:{youtube:true},modes:{youtube:'advanced'},counts:{youtube:12},engine:{ready:true,state:'ready'}},...extra});}''')
     page.add_script_tag(content=(DESK/'fluid-motion.js').read_text());page.add_script_tag(content=(DESK/'toolbar.js').read_text());page.evaluate("emit('youtube')")
-    assert page.locator('.rail .provider-logo').count()==2
-    assert page.locator('.rail button').count()==8
+    assert page.locator('.rail .provider-logo').count()==4
+    assert page.locator('.rail button').count()==10
+    assert page.locator('[data-id=soundcloud]').count()==1 and page.locator('[data-id=nhaccuatui]').count()==1
     assert page.locator('[data-id=spotify],#search-service option[value=spotify]').count()==0
     expect(page.locator('#modes')).to_be_visible();expect(page.locator('#native-play')).to_be_hidden();expect(page.locator('#sponsor')).to_be_hidden();expect(page.locator('#ad-toggle')).to_have_text('Nâng cao: Bật')
     page.locator('#modes').click();assert page.evaluate('calls.at(-1)')['action']=='modes';assert page.evaluate('calls.at(-1).anchor.y')>0

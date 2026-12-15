@@ -9,7 +9,26 @@ PROVIDERS = {
     'flow': {'name':'Flow Desktop','repo':'https://github.com/Flow-Tube/Flow-Desktop','license':'GPL-3.0','version':'v0.1.0-beta4','names':('flow.exe','flow-desktop.exe','Flow.exe','flow','flow-desktop')},
     'stream': {'name':'Stream Tube','repo':'https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop','license':'MIT','version':'v1.0.4','names':('streamtube.exe','StreamTube.exe','streamtube')},
 }
-SERVICES={'youtube':'https://www.youtube.com/','music':'https://music.youtube.com/','spotify':'https://open.spotify.com/'}
+SERVICES={
+    'youtube':'https://www.youtube.com/',
+    'music':'https://music.youtube.com/',
+    'soundcloud':'https://soundcloud.com/',
+    'nhaccuatui':'https://www.nhaccuatui.com/',
+    'spotify':'https://open.spotify.com/',
+}
+
+def mask_secret(raw):
+    s=str(raw or '').strip()
+    if not s: return ''
+    if len(s)<=10: return '••••'
+    return s[:4]+'…'+s[-4:]
+
+def _clean_secret(val, label):
+    if val is None: return None
+    s=str(val).strip()
+    if len(s)>256 or any(c.isspace() for c in s):
+        raise ValueError(f'{label} không hợp lệ (không chứa khoảng trắng, tối đa 256 ký tự).')
+    return s
 
 def utc(): return datetime.now(timezone.utc).isoformat(timespec='seconds')
 def data_dir():
@@ -35,13 +54,18 @@ def normalize_url(raw):
             v=parse_qs(p.query).get('v',[''])[0]
             if not re.fullmatch(r'[A-Za-z0-9_-]{11}',v): raise ValueError('Video ID không hợp lệ.')
         return service,'https://'+host+p.path+('?' + p.query if p.query else '')
+    if host in ('soundcloud.com','www.soundcloud.com','m.soundcloud.com','on.soundcloud.com'):
+        return 'soundcloud','https://'+host+p.path+('?' + p.query if p.query else '')
+    if host in ('nhaccuatui.com','www.nhaccuatui.com','m.nhaccuatui.com'):
+        return 'nhaccuatui','https://'+host+p.path+('?' + p.query if p.query else '')
     if host=='open.spotify.com': return 'spotify','https://open.spotify.com'+p.path+('?' + p.query if p.query else '')
-    raise ValueError('Chỉ hỗ trợ URL YouTube, YouTube Music và Spotify.')
+    raise ValueError('Chỉ hỗ trợ URL YouTube, YouTube Music, SoundCloud và NhacCuaTui.')
 
 def search_url(service, query):
     if service not in SERVICES: raise ValueError('Dịch vụ không hợp lệ.')
     if not query.strip(): return SERVICES[service]
     if service=='spotify': return SERVICES[service]+'search/'+quote(query.strip(),safe='')
+    if service=='nhaccuatui': return SERVICES[service]+'tim-kiem?'+urlencode({'q':query.strip()})
     return SERVICES[service]+('results?' if service=='youtube' else 'search?')+urlencode({'search_query':query.strip()} if service=='youtube' else {'q':query.strip()})
 
 def executable(path, key):
@@ -69,6 +93,51 @@ class Store:
         r=self.db.execute('SELECT value FROM settings WHERE key=?',(key,)).fetchone(); return r[0] if r else default
     def set(self,key,value):
         with self.db: self.db.execute('INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',(key,str(value)))
+    def delete_setting(self,key):
+        with self.db: self.db.execute('DELETE FROM settings WHERE key=?',(key,))
+    def google_secrets(self):
+        db_api=self.get('google.api_key','').strip()
+        db_cid=self.get('google.oauth_client_id','').strip()
+        db_csec=self.get('google.oauth_client_secret','').strip()
+        env_api=os.getenv('SQ_YOUTUBE_API_KEY','').strip()
+        env_cid=os.getenv('SQ_GOOGLE_CLIENT_ID','').strip()
+        env_csec=os.getenv('SQ_GOOGLE_CLIENT_SECRET','').strip()
+        return {
+            'youtube_api_key': db_api or env_api,
+            'youtube_api_key_source': 'db' if db_api else ('env' if env_api else 'none'),
+            'oauth_client_id': db_cid or env_cid,
+            'oauth_client_id_source': 'db' if db_cid else ('env' if env_cid else 'none'),
+            'oauth_client_secret': db_csec or env_csec,
+            'oauth_client_secret_source': 'db' if db_csec else ('env' if env_csec else 'none'),
+        }
+    def google_config(self):
+        sec=self.google_secrets()
+        return {
+            'dbPath': str(self.root/'library.sqlite3'),
+            'youtubeApiKeyConfigured': bool(sec['youtube_api_key']),
+            'youtubeApiKeySource': sec['youtube_api_key_source'],
+            'youtubeApiKeyMasked': mask_secret(sec['youtube_api_key']),
+            'oauthClientIdConfigured': bool(sec['oauth_client_id']),
+            'oauthClientIdSource': sec['oauth_client_id_source'],
+            'oauthClientIdMasked': mask_secret(sec['oauth_client_id']),
+            'oauthClientSecretConfigured': bool(sec['oauth_client_secret']),
+            'oauthClientSecretSource': sec['oauth_client_secret_source'],
+            'oauthClientSecretMasked': mask_secret(sec['oauth_client_secret']),
+        }
+    def set_google_config(self, api_key=None, client_id=None, client_secret=None):
+        updates=[
+            ('google.api_key', _clean_secret(api_key, 'YouTube API Key')),
+            ('google.oauth_client_id', _clean_secret(client_id, 'Google OAuth Client ID')),
+            ('google.oauth_client_secret', _clean_secret(client_secret, 'Google OAuth Client Secret')),
+        ]
+        changed=False
+        for k,v in updates:
+            if v is None: continue
+            if v: self.set(k,v)
+            else: self.delete_setting(k)
+            changed=True
+        if changed: self.log('google_config','Cập nhật cấu hình Google API/OAuth cục bộ (đã ẩn key)')
+        return self.google_config()
     def profiles(self): return list(self.db.execute('SELECT * FROM profiles ORDER BY id'))
     def add_profile(self,name):
         name=name.strip()

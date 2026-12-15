@@ -20,12 +20,25 @@ const CSS = [
   'ytmusic-mealbar-promo-renderer',
   '.ytp-ad-overlay-container',
   '.ytp-ad-message-container',
+  '.l-product-banners',
+  '.visualAudibleAd',
+  '.streamAd',
+  '.banner_ads',
+  '.ads_top',
+  '.box_ads_300',
+  '[id^="div-gpt-ad"]',
 ].join(', ') + ' { display: none !important; }';
+
+const ELIGIBLE_HOSTS = new Set([
+  'www.youtube.com', 'youtube.com', 'm.youtube.com', 'music.youtube.com',
+  'soundcloud.com', 'www.soundcloud.com', 'm.soundcloud.com', 'on.soundcloud.com',
+  'www.nhaccuatui.com', 'nhaccuatui.com', 'm.nhaccuatui.com',
+]);
 
 function eligible(raw) {
   try {
     const u = new URL(raw);
-    return u.protocol === 'https:' && ['www.youtube.com', 'youtube.com', 'm.youtube.com', 'music.youtube.com'].includes(u.hostname) && !u.username && !u.password;
+    return u.protocol === 'https:' && ELIGIBLE_HOSTS.has(u.hostname) && !u.username && !u.password;
   } catch {
     return false;
   }

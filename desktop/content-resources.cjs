@@ -154,7 +154,11 @@ function protocolRedirectFor(dataUrl) {
   return matched ? 'sq-res://local/' + matched.entry.name : null;
 }
 
-const allowedHosts = new Set(['www.youtube.com', 'youtube.com', 'm.youtube.com', 'music.youtube.com']);
+const allowedHosts = new Set([
+  'www.youtube.com', 'youtube.com', 'm.youtube.com', 'music.youtube.com',
+  'soundcloud.com', 'www.soundcloud.com', 'm.soundcloud.com', 'on.soundcloud.com',
+  'www.nhaccuatui.com', 'nhaccuatui.com', 'm.nhaccuatui.com',
+]);
 function hostFor(raw) {
   try {
     const u = new URL(raw);

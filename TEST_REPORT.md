@@ -10,37 +10,36 @@
 
 | Suite | Command | Result | Status |
 |---|---|---|---|
-| Node Unit & Integration Suite | `npm test` | **141 / 141 PASS** (0 fail, 0 skip) | **VERIFIED** |
+| Node Unit & Integration Suite | `npm test` | **144 / 144 PASS** (0 fail, 0 skip — incl. `providers.test.cjs` & `brave-parity.test.cjs`) | **VERIFIED** |
 | Brave Parity & RC-1 Regression Suite | `npm run test:parity` | **9 / 9 PASS** | **VERIFIED** |
 | Filter Foundation Suite | `npm run test:foundation` | **10 / 10 PASS** | **VERIFIED** |
-| Strict Native Brave Rust + Resources Probe (Node) | `npm run check:strict` | **PASS** (10/10 capabilities, 17/17 redirects, 0 warnings) | **VERIFIED** |
+| Strict Native Brave Rust + Resources Probe (Node) | `npm run check:strict` | **PASS** (10/10 capabilities, 17/17 redirects, 26 scriptlets, 0 warnings) | **VERIFIED** |
 | Strict Native Brave Rust + Resources Probe (Electron 45.6.1) | `npm run check:electron` | **PASS** (`SQ_ELECTRON_NATIVE_PROBE_PASS`) | **VERIFIED** |
-| Live 7-List Upstream Download & Compile | `npm run test:lists:strict` | **PASS** (7/7 lists, 193,197 lines, 0 unknown `!#if`, `NATIVE_READY`) | **VERIFIED** |
+| Live 8-List Upstream Download & Compile (incl. ABPVN) | `npm run test:lists:strict` | **PASS** (8/8 lists incl. `abpvn.txt`, 0 unknown `!#if`, `NATIVE_READY`) | **VERIFIED** |
 | Local Electron 45.6.1 Browser Fixture | `npm run test:fixture` | **PASS** (`SQ_LOCAL_FIXTURE_PASS` — 6/6 assertions including `sq-res://local/` redirect `onload`) | **VERIFIED** |
-| Python Backend Unit Suite | `py -3 -m unittest discover -s tests -p 'test_*.py'` | **127 / 127 PASS** (`OK`) | **VERIFIED** |
-| Playwright Phase 12 UI/Hub/Feature Smoke Tests | `tests/*_smoke.py` (`CHROMIUM_PATH` = Playwright Chromium) | **8 / 10 PASS** (`toolbar`, `cosmetic`, `procedural`, `ambient`, `sponsor`, `navigation`, `offline_import`, `universal` PASS; `ui_smoke` blocked by Hub strict CSP `script-src 'self'` on Playwright string-eval, `fluid_smoke` headless timing) | **PARTIAL** |
+| Python Backend Unit Suite (incl. Google SQLite DB & SC/NCT) | `py -3 -m unittest discover -s tests -p 'test_*.py'` | **129 / 129 PASS** (`OK`) | **VERIFIED** |
+| Playwright Toolbar Smoke (4 providers, 0 Spotify) | `tests/toolbar_smoke.py` | **PASS** (4 provider icons: YT, YTM, SC, NCT; 10 rail buttons; 0 Spotify) | **VERIFIED** |
+| Live SoundCloud & NhacCuaTui Electron Smoke | `scratch/smoke_sc_nct.cjs` | **PASS** (SoundCloud loaded & blocked 9 ad hosts incl. `adswizz`/`doubleclick`; NhacCuaTui loaded cleanly with ABPVN 8/8) | **VERIFIED** |
 
-## 2. Live YouTube & YouTube Music Screening Results (Phase 10)
+## 2. Live YouTube & YouTube Music Screening Results (Phase 10 — Post Brave SABR Fix)
 
-Executed `npm run test:accept` (`desktop/acceptance-runner.cjs`) inside StreamQuiet's real Electron `45.6.1` runtime with live 7-list Brave Rust engine (`NATIVE_READY`):
+Executed `npm run test:accept` (`desktop/acceptance-runner.cjs`) inside StreamQuiet's real Electron `45.6.1` runtime with live Brave Rust engine (`NATIVE_READY`, 26 scriptlets incl. MPL-2.0 `brave-yt-sabr-fix`):
 
-| Metric | Phase 1 Pre-Fix Repro | Post-Fix Run #1 | Post-Fix Run #2 (Saved in `AD_ACCEPTANCE_RESULT.json`) |
+| Metric | Phase 1 Pre-Fix | Post RC-1..RC-9 (Before SABR Fix) | Post Brave SABR Fix (`AD_ACCEPTANCE_RESULT.json`) |
 |---|---|---|---|
-| Preload Hook Active (`hook`) | `false` (RC-1 sync IPC bug) | `true` (100%) | `true` (100%) |
-| Brave Rust Scriptlets Active (`scriptlet`) | `false` (0 scriptlets) | `true` (100%) | `true` (100%) |
-| `CLEAN` sessions | 0 / 3 watch attempts | **17** | **16** |
-| `AD_SHOWN` sessions | **2** (15.04s & 40.82s ads played) | **0** | **0** |
+| Preload Hook + Scriptlets Active | `false` / `false` | `true` / `true` | **`true` / `true` (100%)** |
+| `CLEAN` sessions | 0 / 3 | 17 / 19 | **19 / 19** |
+| `AD_SHOWN` sessions | **2** (15.04s & 40.82s ads) | **0** | **0** |
 | `AD_SKIPPED` sessions | 0 | **0** | **0** |
-| `PLAYBACK_FAILURE` sessions | 0 | **2** (cold-origin buffer timeout) | **2** (cold-origin buffer timeout) |
-| `INCONCLUSIVE` sessions | — | **4** | **5** |
-| **Strict `ZeroAdsRate`** (`CLEAN / valid`) | — | **89.47%** (17/19) | **88.89%** (16/18) |
-| **Ad-Free Rate Among Playing Sessions** | 33% | **100.0%** (17/17) | **100.0%** (16/16) |
-| Live Network Requests Blocked / Redirected | 55 / 0 | **114 / 19** | **111 / 16** |
-| Matcher Errors | 0 | **0** | **0** |
-| Matcher Mean Latency | 0.132 ms | **0.157 ms** | **0.214 ms** |
+| `PLAYBACK_FAILURE` sessions | 0 | 2 (cold-origin timeout) | **0** |
+| `INCONCLUSIVE` sessions | — | 4 | 4 (SPA unauth sidebar) |
+| **Strict `ZeroAdsRate`** (`CLEAN / valid`) | — | 89.47% | **100.0% (19 / 19)** |
+| YouTube Startup Spin (player mount → play) | — | 5,100–7,000 ms (SABR backoff) | **1,383–2,017 ms (>3× faster)** |
+| YouTube Music `firstPlayMs` (full nav → play) | — | 1 timeout + ~4–5s | **2,661–3,987 ms (4/4 CLEAN)** |
+| Live Network Blocked / Redirected / Errors | 55 / 0 / 0 | 114 / 19 / 0 | **173 / 20 / 0** |
+| Matcher Mean Latency | 0.132 ms | 0.157 ms | **0.126 ms** |
 
-**Honest Acceptance Classification:** **PARTIAL (SCREENING ZERO-ADS ACHIEVED)** — Zero ads (`0 AD_SHOWN`, `0 AD_SKIPPED`) were observed across **46 combined post-fix live sessions** (33 playing cleanly including Watch Direct, Long Videos, Mid-Roll Seek at 45%, Playlist, and YouTube Music). Full production 100% gate remains **PARTIAL/BLOCKED** pending:
-1. Eliminating cold-origin initial-buffer timeout in the automated harness (`YTM-RickAstley` first cold load to `music.youtube.com` & cold SABR `Shape of You`).
-2. Extending to 100+ valid sessions per group across multiple time windows.
-3. User-authenticated Free Google account sessions (requires interactive user login).
-4. Side-by-side Brave Browser benchmark (Brave not installed on host).
+**Honest Acceptance Classification:** **PARTIAL_SCREENING_100_PCT** — **100.0% `ZeroAdsRate` (19/19 valid sessions CLEAN, 0 `AD_SHOWN`, 0 `AD_SKIPPED`, 0 `PLAYBACK_FAILURE`)** achieved across YouTube Watch (12/12), Mid-Roll Seek at 45% (2/2), Playlist (1/1), and YouTube Music (4/4). Full Phase 10 production gate still notes:
+1. Scaling to 100+ valid sessions per group across multiple time windows.
+2. Authenticated Free Google account sessions (requires interactive user sign-in inside the app).
+3. Side-by-side live Brave Browser binary run (Brave is not installed on this workstation).

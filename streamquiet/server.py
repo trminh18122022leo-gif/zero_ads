@@ -16,7 +16,8 @@ def dispatch(store, action, d):
     if action=='state':
         profiles=[dict(r) for r in store.profiles()]; p=int(d.get('profile') or profiles[0]['id'])
         if p not in [r['id'] for r in profiles]: p=profiles[0]['id']
-        return {'profile':p,'profiles':profiles,'items':[dict(r) for r in store.items(p)],'history':[dict(r) for r in store.history(p)],'events':[dict(r) for r in store.events()], 'engines':[{'key':k,'name':v['name'],'version':v['version'],'path':store.get('engine.'+k),'repo':v['repo'],'status':status} for (k,v),(_,status) in zip(PROVIDERS.items(),c.diagnostics())], 'historyEnabled':store.get('history','1')=='1','theme':store.get('theme','light')}
+        return {'profile':p,'profiles':profiles,'items':[dict(r) for r in store.items(p)],'history':[dict(r) for r in store.history(p)],'events':[dict(r) for r in store.events()], 'engines':[{'key':k,'name':v['name'],'version':v['version'],'path':store.get('engine.'+k),'repo':v['repo'],'status':status} for (k,v),(_,status) in zip(PROVIDERS.items(),c.diagnostics())], 'historyEnabled':store.get('history','1')=='1','theme':store.get('theme','light'),'googleConfig':store.google_config()}
+    if action=='google_config_get': return store.google_config()
     if action=='profile': store.add_profile(d['name']); return {'ok':True}
     if action=='configure': c.configure(d['engine'],d['path']); return {'ok':True}
     if action=='launch': c.launch(d['engine']); return {'ok':True}
@@ -27,7 +28,7 @@ def dispatch(store, action, d):
             store.set('theme',d['theme'])
         return {'ok':True}
     if action=='search':
-        if d['service'] not in ('youtube','music'): raise ValueError('Dịch vụ không còn hỗ trợ.')
+        if d['service'] not in ('youtube','music','soundcloud','nhaccuatui'): raise ValueError('Dịch vụ không còn hỗ trợ.')
         return {'url':search_url(d['service'],d['query'])}
     p=int(d['profile'])
     if p not in [r['id'] for r in store.profiles()]: raise ValueError('Profile không tồn tại')
@@ -60,7 +61,7 @@ def dispatch(store, action, d):
         title=d.get('title','') or (result['item']['title'] if result['item'] else url)
         if not store.db.execute('SELECT 1 FROM items WHERE profile=? AND url=? AND category=?',(p,url,ingest.CATEGORY)).fetchone():store.save(p,title,url,ingest.CATEGORY)
         return {**result,'url':url,'service':service}
-    if action=='archive_import_bulk': return ingest.bulk(store,p,d['links'],allowed=('youtube','music'))
+    if action=='archive_import_bulk': return ingest.bulk(store,p,d['links'],allowed=('youtube','music','soundcloud','nhaccuatui'))
     if action=='archive_health': return ingest.health(store,p,d.get('after',0))
     if action=='watchlist_get': return {'ids':store.get('watchlist.'+str(p),'')}
     if action=='watchlist_set':
@@ -85,7 +86,13 @@ def dispatch(store, action, d):
 
 class LocalServer(ThreadingHTTPServer):
     def __init__(self,root=None,live=None,port=0):
-        self.live=live or Live(spotify_client='')
+        if live is None:
+            st=Store(root)
+            try: sec=st.google_secrets()
+            finally: st.close()
+            self.live=Live(yt_key=sec['youtube_api_key'],spotify_client='',google_client_id=sec['oauth_client_id'])
+        else:
+            self.live=live
         super().__init__(('127.0.0.1',port),Handler);self.root=root;self.token=secrets.token_urlsafe(32);self.origin=f'http://127.0.0.1:{self.server_port}'
 
 class Handler(BaseHTTPRequestHandler):
@@ -122,7 +129,16 @@ class Handler(BaseHTTPRequestHandler):
             if not 0<n<=MAX_BODY: return self.reply(413,{'error':'Request too large'})
             d=json.loads(self.rfile.read(n)); action=d.pop('action'); store=Store(self.server.root)
             try:
-                if action in ('live_status','live_read','spotify_authorize','spotify_disconnect','universal_search'):
+                if action=='google_config_set':
+                    result=store.set_google_config(
+                        api_key=d.get('youtubeApiKey') if 'youtubeApiKey' in d else None,
+                        client_id=d.get('oauthClientId') if 'oauthClientId' in d else None,
+                        client_secret=d.get('oauthClientSecret') if 'oauthClientSecret' in d else None,
+                    )
+                    sec=store.google_secrets()
+                    self.server.live.set_youtube_key(sec['youtube_api_key'])
+                    self.server.live.set_google_oauth(sec['oauth_client_id'])
+                elif action in ('live_status','live_read','spotify_authorize','spotify_disconnect','universal_search'):
                     p=int(d.get('profile') or 0)
                     if p not in [r['id'] for r in store.profiles()]: raise ValueError('Profile không tồn tại')
                     if action.startswith('spotify_') or (action=='live_read' and str(d.get('kind','')).startswith('spotify_')): raise ValueError('Spotify đã ngừng hỗ trợ.')

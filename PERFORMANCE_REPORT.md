@@ -39,12 +39,14 @@
 | `scriptletCallsFor(youtube watch)` mean | **0.264 ms** |
 | Process RSS after single Brave Rust engine load | **170.4 MB** (`+129.6 MB` over Node baseline) |
 
-### B. Live Electron 45.6.1 Multi-Session Telemetry (7-list corpus, 193,197 lines)
+### B. Live Electron 45.6.1 Multi-Session Telemetry (Post Brave SABR Fix)
 
-| Metric | Measured Value |
-|---|---|
-| Live 7-list full compile (`compileMs`) | **396 ms** |
-| Live Electron warm binary-cache boot (`compileMs` / total) | **158 ms** / **278 ms** |
-| Live Electron `onBeforeRequest` matcher mean latency (721 real requests) | **0.157 ms** |
-| Live Electron `onBeforeRequest` matcher max latency | **4.43 ms** |
-| Matcher errors | **0** |
+| Metric | Before SABR Fix | After Brave SABR Fix |
+|---|---|---|
+| Live full compile (`compileMs`) | 396 ms | **388 ms** |
+| Live Electron warm binary-cache boot (`compileMs` / total) | 158 ms / 278 ms | **85 ms / 171 ms** |
+| Live Electron `onBeforeRequest` matcher mean latency (826 real requests) | 0.157 ms | **0.126 ms** |
+| Live Electron `onBeforeRequest` matcher max latency | 4.43 ms | **1.72 ms** |
+| YouTube SABR startup spin (`playerSeen` → playback) | 5,100–7,000 ms | **1,383–2,017 ms (>3× faster)** |
+| YouTube Music `firstPlayMs` (4/4 CLEAN) | 1 timeout | **2,661–3,987 ms** |
+| Matcher errors | 0 | **0** |

@@ -7,10 +7,12 @@ const Resources = require('./content-resources.cjs');
 
 const rules = Object.freeze({
   youtube: Object.freeze(['doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'adservice.google.com', 'pagead.l.google.com']),
+  soundcloud: Object.freeze(['promoted.soundcloud.com', 'doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'adservice.google.com', 'ads.pubmatic.com']),
+  nhaccuatui: Object.freeze(['doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'adservice.google.com', 'admicro.vn', 'adtima.vn', 'eclick.vn', 'ants.vn', 'vads.vn', 'ambientdigitalgroup.com']),
   spotify: Object.freeze(['ads.spotify.com', 'adservice.spotify.com', 'adstudio.spotify.com', 'ads-fa.spotify.com']),
 });
 
-const defaults = () => ({ youtube: true, spotify: true });
+const defaults = () => ({ youtube: true, soundcloud: true, nhaccuatui: true, spotify: true });
 function matchHost(host, domain) { return host === domain || host.endsWith('.' + domain); }
 
 function classify(service, details) {
@@ -32,15 +34,15 @@ function normalize(raw) {
 
 function createController(initial, onChange = () => {}, options = {}) {
   const enabled = normalize(initial);
-  const counts = { youtube: 0, spotify: 0 };
-  const redirected = { youtube: 0, spotify: 0 };
-  const rewritten = { youtube: 0, spotify: 0 };
-  const guarded = { youtube: 0, spotify: 0 };
-  const byHost = { youtube: Object.create(null), spotify: Object.create(null) };
+  const counts = { youtube: 0, soundcloud: 0, nhaccuatui: 0, spotify: 0 };
+  const redirected = { youtube: 0, soundcloud: 0, nhaccuatui: 0, spotify: 0 };
+  const rewritten = { youtube: 0, soundcloud: 0, nhaccuatui: 0, spotify: 0 };
+  const guarded = { youtube: 0, soundcloud: 0, nhaccuatui: 0, spotify: 0 };
+  const byHost = { youtube: Object.create(null), soundcloud: Object.create(null), nhaccuatui: Object.create(null), spotify: Object.create(null) };
   const registered = new WeakSet();
   const dispatchers = new Map();
   const advanced = options.engine;
-  const modes = { youtube: 'advanced', spotify: 'advanced' };
+  const modes = { youtube: 'advanced', soundcloud: 'advanced', nhaccuatui: 'advanced', spotify: 'advanced' };
   for (const k of Object.keys(modes)) {
     if (['basic', 'advanced'].includes(options.modes?.[k])) modes[k] = options.modes[k];
   }
@@ -55,7 +57,12 @@ function createController(initial, onChange = () => {}, options = {}) {
       redirected: { ...redirected },
       rewritten: { ...rewritten },
       guarded: { ...guarded },
-      byHost: { youtube: { ...byHost.youtube }, spotify: { ...byHost.spotify } },
+      byHost: {
+        youtube: { ...byHost.youtube },
+        soundcloud: { ...byHost.soundcloud },
+        nhaccuatui: { ...byHost.nhaccuatui },
+        spotify: { ...byHost.spotify },
+      },
       dispatcher: dispatcherStatus,
       engine: advanced?.snapshot() || { state: 'basic', ready: false },
     };

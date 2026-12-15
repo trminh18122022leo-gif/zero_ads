@@ -51,13 +51,21 @@ def pacific_day(timestamp):
     return (t-timedelta(hours=7 if start<=t<end else 8)).date().isoformat()
 
 class Live:
-    def __init__(self,transport=request_json,clock=time.time,yt_key=None,spotify_client=None):
+    def __init__(self,transport=request_json,clock=time.time,yt_key=None,spotify_client=None,google_client_id=None):
         self.transport=transport;self.clock=clock
         self.yt_key=yt_key if yt_key is not None else os.getenv('SQ_YOUTUBE_API_KEY','').strip()
         self.client=spotify_client if spotify_client is not None else os.getenv('SQ_SPOTIFY_CLIENT_ID','').strip()
+        self.google_client_id=google_client_id if google_client_id is not None else os.getenv('SQ_GOOGLE_CLIENT_ID','').strip()
         self.guard=threading.RLock();self.cache={};self.pending={};self.tokens={};self.locks={};self.counts={};self.generation={};self.provider_backoff={}
+    def set_youtube_key(self,key):
+        with self.guard:
+            self.yt_key=str(key or '').strip()
+            self.provider_backoff.pop('youtube',None)
+    def set_google_oauth(self,client_id):
+        with self.guard:
+            self.google_client_id=str(client_id or '').strip()
     def status(self,p):
-        with self.guard:return {'youtubeConfigured':bool(self.yt_key),'spotifyConfigured':bool(self.client),'spotifyConnected':p in self.tokens,'pollSeconds':10,'staleAfterSeconds':15,'youtubeSessionUsage':dict(self.counts),'youtubeSessionLimits':{'search':90,'other':8000},'credentials':'environment / session memory'}
+        with self.guard:return {'youtubeConfigured':bool(self.yt_key),'googleOAuthConfigured':bool(self.google_client_id),'spotifyConfigured':bool(self.client),'spotifyConnected':p in self.tokens,'pollSeconds':10,'staleAfterSeconds':15,'youtubeSessionUsage':dict(self.counts),'youtubeSessionLimits':{'search':90,'other':8000},'credentials':'local sqlite / environment / session memory'}
     def authorize(self,p,origin):
         if not self.client: raise ValueError('Cần SQ_SPOTIFY_CLIENT_ID.')
         verifier=secrets.token_urlsafe(48); challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=');state=secrets.token_urlsafe(32)

@@ -7,6 +7,17 @@ class CoreTests(unittest.TestCase):
     def tearDown(self):self.store.close();self.temp.cleanup()
     def test_youtube(self):self.assertEqual(normalize_url('https://youtu.be/dQw4w9WgXcQ'),('youtube','https://www.youtube.com/watch?v=dQw4w9WgXcQ'))
     def test_music(self):self.assertEqual(normalize_url('music.youtube.com/watch?v=dQw4w9WgXcQ')[0],'music')
+    def test_soundcloud_and_nhaccuatui(self):
+        self.assertEqual(normalize_url('https://soundcloud.com/artist/track'),('soundcloud','https://soundcloud.com/artist/track'))
+        self.assertEqual(normalize_url('nhaccuatui.com/bai-hat/demo.abc.html'),('nhaccuatui','https://nhaccuatui.com/bai-hat/demo.abc.html'))
+        self.assertIn('q=son+tung',search_url('soundcloud','son tung'))
+        self.assertIn('/tim-kiem?q=son+tung',search_url('nhaccuatui','son tung'))
+    def test_google_config_sqlite(self):
+        cfg=self.store.set_google_config(api_key='AIzaSyDemoKey1234567890',client_id='1234567890-abc.apps.googleusercontent.com',client_secret='GOCSPX-SecretValue1234')
+        self.assertTrue(cfg['youtubeApiKeyConfigured']);self.assertEqual(cfg['youtubeApiKeySource'],'db')
+        self.assertNotIn('DemoKey123456',cfg['youtubeApiKeyMasked']);self.assertNotIn('SecretValue',cfg['oauthClientSecretMasked'])
+        cleared=self.store.set_google_config(api_key='',client_id='',client_secret='')
+        self.assertFalse(cleared['youtubeApiKeyConfigured']);self.assertFalse(cleared['oauthClientIdConfigured'])
     def test_spotify(self):self.assertEqual(normalize_url('https://open.spotify.com/track/a')[0],'spotify')
     def test_bad_urls(self):
         for s in ('https://youtube.com.evil.example/','file:///etc/passwd','http://youtube.com','https://foo@youtube.com','https://youtube.com:444/','https://youtu.be/no','https://youtube.com/watch?v=no'):

@@ -1,6 +1,6 @@
 {
   "schema": "streamquiet.runtime-diagnostics.v1",
-  "timestamp": "2026-12-15T09:35:46.157Z",
+  "timestamp": "2026-12-15T12:59:05.111Z",
   "runtime": {
     "node": "24.23.0",
     "electron": "45.6.1",
@@ -9,8 +9,8 @@
     "arch": "x64"
   },
   "memoryMB": {
-    "rss": 67,
-    "heapUsed": 27.8,
+    "rss": 125.7,
+    "heapUsed": 27.1,
     "external": 8
   },
   "engine": {
@@ -22,27 +22,27 @@
     "generation": 2,
     "resourceReady": true,
     "nativeResourceReady": true,
-    "scriptletCatalog": 23,
+    "scriptletCatalog": 26,
     "redirectCatalog": 17,
     "deserializedFromBin": false,
-    "startupMs": 23524,
-    "compileMs": 455,
-    "evaluated": 741,
+    "startupMs": 1346,
+    "compileMs": 388,
+    "evaluated": 826,
     "protectedSkipped": 0,
-    "matched": 111,
-    "redirected": 16,
+    "matched": 173,
+    "redirected": 20,
     "rewritten": 0,
     "matchErrors": 0,
     "cosmeticErrors": 0,
     "proceduralRules": 0,
     "proceduralStats": {
       "supported": 0,
-      "unsupported": 11127,
+      "unsupported": 11128,
       "exceptions": 0,
       "limited": 0,
       "nativeBreakdown": {
         "nativeScriptletsSupported": 7326,
-        "nativeScriptletsUnsupported": 1389,
+        "nativeScriptletsUnsupported": 1390,
         "nativeCssHas": 1170,
         "nativeProceduralActions": 1242,
         "localProcedural": 0
@@ -51,30 +51,30 @@
     "rollbackAvailable": true,
     "diagnostics": {
       "contexts": {
-        "provider": 741,
+        "provider": 826,
         "other": 0,
         "unknown": 0
       },
       "outcomes": {
-        "allowed": 614,
-        "blocked": 111,
-        "redirected": 16,
+        "allowed": 633,
+        "blocked": 173,
+        "redirected": 20,
         "rewritten": 0,
         "unsupportedRedirect": 0,
         "error": 0
       },
       "types": {
         "other": 32,
-        "script": 91,
-        "image": 144,
-        "stylesheet": 31,
-        "font": 14,
-        "xmlhttprequest": 429
+        "script": 90,
+        "image": 195,
+        "stylesheet": 25,
+        "font": 11,
+        "xmlhttprequest": 473
       },
       "matcherLatency": {
-        "samples": 741,
-        "meanMs": 0.21423292847472744,
-        "maxMs": 6.449699999997392
+        "samples": 826,
+        "meanMs": 0.12610399515761353,
+        "maxMs": 1.719699999986915
       }
     },
     "listsAvailable": 7,
@@ -91,11 +91,11 @@
       "spotify": "advanced"
     },
     "counts": {
-      "youtube": 111,
+      "youtube": 173,
       "spotify": 0
     },
     "redirected": {
-      "youtube": 16,
+      "youtube": 20,
       "spotify": 0
     },
     "rewritten": {
@@ -103,7 +103,7 @@
       "spotify": 0
     },
     "guarded": {
-      "youtube": 169,
+      "youtube": 193,
       "spotify": 0
     },
     "dispatcher": {
@@ -112,14 +112,14 @@
         "handlers": [
           "sq-adblock:youtube"
         ],
-        "totalCalls": 910,
+        "totalCalls": 1019,
         "errorCount": 0
       }
     }
   },
   "performance": {
-    "coldBootMs": 23527,
-    "warmBootMs": 332,
+    "coldBootMs": 1351,
+    "warmBootMs": 171,
     "warmDeserializedFromBin": true
   }
 }

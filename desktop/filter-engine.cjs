@@ -19,6 +19,7 @@ const SOURCES = Object.freeze([
   'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/privacy.txt',
   'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/quick-fixes.txt',
   'https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/brave-specific.txt',
+  'https://raw.githubusercontent.com/abpvn/abpvn/master/filter/abpvn.txt',
 ]);
 
 const REQUIRED = 2;
@@ -73,6 +74,10 @@ function protectedRequest(d) {
         'oauth2.googleapis.com',
         'www.googleapis.com',
         'googlevideo.com',
+        'sndcdn.com',
+        'secure.soundcloud.com',
+        'nixcdn.com',
+        'id.nhaccuatui.com',
         'scdn.co',
         'spotifycdn.com',
         'spotifycdn.net',

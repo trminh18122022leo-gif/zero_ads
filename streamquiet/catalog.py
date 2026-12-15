@@ -8,6 +8,8 @@ from .core import search_url, utc, SERVICES
 PROVIDERS = {
     'youtube': {'label':'YouTube','home':SERVICES['youtube'],'search':'web + optional API','playback':'provider','routes':{'subscriptions':'https://www.youtube.com/feed/subscriptions','shorts':'https://www.youtube.com/shorts/','live':'https://www.youtube.com/feed/live','history':'https://www.youtube.com/feed/history'}},
     'music': {'label':'YouTube Music','home':SERVICES['music'],'search':'web','playback':'provider','routes':{'explore':'https://music.youtube.com/explore','library':'https://music.youtube.com/library'}},
+    'soundcloud': {'label':'SoundCloud','home':SERVICES['soundcloud'],'search':'web','playback':'provider','routes':{'discover':'https://soundcloud.com/discover','feed':'https://soundcloud.com/feed','library':'https://soundcloud.com/you/library','likes':'https://soundcloud.com/you/likes'}},
+    'nhaccuatui': {'label':'NhacCuaTui','home':SERVICES['nhaccuatui'],'search':'web','playback':'provider','routes':{'charts':'https://www.nhaccuatui.com/bai-hat/top-20.nhac-viet.html','playlist':'https://www.nhaccuatui.com/playlist/index.html'}},
 }
 
 def tokens(q):

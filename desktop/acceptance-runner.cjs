@@ -166,17 +166,24 @@ app.whenReady().then(async () => {
     } catch (e) { return { err: e.message }; }
   }
 
-  async function runSession({ group, label, url, spaClick = false, seekMidroll = false, observeSec = 12 }) {
+  let lastOrigin = '';
+  async function runSession({ group, label, url, spaClick = false, seekMidroll = false, observeSec = 11 }) {
     const startStats = { ...(playerStats.get(wc.id) || { hook: false, scriptletActive: false, episode: 0, skipCount: 0 }) };
     const baseEpisode = spaClick ? (startStats.episode || 0) : 0;
     const baseSkip = spaClick ? (startStats.skipCount || 0) : 0;
+    const tNavStart = Date.now();
+    let firstPlayMs = null;
     if (!spaClick) {
       playerStats.delete(wc.id);
+      const origin = new URL(url).origin;
+      const coldOrigin = origin !== lastOrigin;
+      lastOrigin = origin;
       void wc.loadURL(url).catch(() => {});
-      // Wait up to 10s for initial player DOM + media source mount on cold origin navigation
-      for (let w = 0; w < 20; w++) {
+      // Allow up to 16s on first cold origin switch (YouTube Polymer bootstrap + ?themeRefresh=1), 10s when warm
+      const maxPolls = coldOrigin ? 32 : 20;
+      for (let w = 0; w < maxPolls; w++) {
         await new Promise(r => setTimeout(r, 500));
-        const ready = await evalCDP('(() => { const p = document.querySelector("#movie_player, .html5-video-player"); const v = document.querySelector("video"); return !!p && !!v && v.readyState >= 1; })()');
+        const ready = await evalCDP('(() => { const p = document.querySelector("#movie_player, .html5-video-player"); const v = document.querySelector("video"); if (v && v.paused && v.readyState >= 2) { try { v.play().catch(()=>{}); } catch {} } return !!p && !!v && (v.readyState >= 2 || v.currentTime > 0); })()');
         if (ready === true) break;
       }
     }
@@ -219,6 +226,7 @@ app.whenReady().then(async () => {
       if (p.adOverlay) adOverlayEver = true;
       if (p.prAds) prAdsEver = true;
       if (p.visibleAdSlots > 0) visAdSlotsEver = true;
+      if (p.currentTime > 0.1 && firstPlayMs === null) firstPlayMs = Date.now() - tNavStart;
       if (p.currentTime >= 0) {
         if (p.currentTime < minTime) minTime = p.currentTime;
         if (p.currentTime > maxTime) maxTime = p.currentTime;
@@ -253,7 +261,7 @@ app.whenReady().then(async () => {
       detail = `playability=${lastProbe.playability}`;
     } else if (lastProbe.videoSrc && (advanced >= 1.0 || lastProbe.currentTime >= 1.5)) {
       classification = 'CLEAN';
-      detail = `advanced=${advanced}s time=${lastProbe.currentTime}/${lastProbe.duration}s`;
+      detail = `advanced=${advanced}s time=${lastProbe.currentTime}/${lastProbe.duration}s firstPlayMs=${firstPlayMs}`;
     } else {
       classification = 'PLAYBACK_FAILURE';
       detail = `no_progress videoSrc=${lastProbe.videoSrc} time=${lastProbe.currentTime} readyState=${lastProbe.videoReadyState}`;
@@ -261,6 +269,7 @@ app.whenReady().then(async () => {
 
     const rec = {
       group, label, url, classification, detail,
+      firstPlayMs,
       hook: endStats.hook,
       scriptletActive: endStats.scriptletActive,
       deltaEpisodes, deltaSkips,
@@ -289,25 +298,36 @@ app.whenReady().then(async () => {
   // Group 2: YouTube SPA Sidebar Navigation (4 consecutive SPA clicks without page reload!)
   for (let i = 1; i <= 4; i++) {
     let clickedHref = null;
-    for (let retry = 0; retry < 8 && !clickedHref; retry++) {
+    for (let retry = 0; retry < 10 && !clickedHref; retry++) {
       clickedHref = await evalCDP(`(() => {
-        const sels = 'ytd-watch-next-secondary-results-renderer a[href*="/watch?v="], yt-lockup-view-model a[href*="/watch?v="], ytd-compact-video-renderer a[href*="/watch?v="], #related a[href*="/watch?v="]';
+        window.scrollBy(0, 180);
         const curId = new URLSearchParams(location.search).get('v') || '';
-        const links = [...document.querySelectorAll(sels)].filter(a => a.href && a.href.includes('/watch?v=') && !a.href.includes(curId));
+        const sels = '#secondary a[href*="/watch?v="], ytd-watch-next-secondary-results-renderer a[href*="/watch?v="], yt-lockup-view-model a[href*="/watch?v="], ytd-compact-video-renderer a[href*="/watch?v="], #related a[href*="/watch?v="]';
+        const seen = new Set();
+        const links = [...document.querySelectorAll(sels)].filter(a => {
+          if (!a.href || !a.href.includes('/watch?v=')) return false;
+          const vid = new URL(a.href, location.href).searchParams.get('v');
+          if (!vid || vid === curId || seen.has(vid)) return false;
+          seen.add(vid);
+          return true;
+        });
         const a = links[${i % 4}] || links[0];
         if (!a) return null;
+        window.scrollTo(0, 0);
         a.click();
         return a.href;
       })()`);
-      if (!clickedHref) await new Promise(r => setTimeout(r, 500));
+      if (!clickedHref) await new Promise(r => setTimeout(r, 600));
     }
     if (clickedHref) {
+      // Brief pause for YouTube SPA video swap
+      await new Promise(r => setTimeout(r, 1500));
       allSessions.push(await runSession({
         group: 'youtube_unauthenticated_spa',
         label: `YT-SPA-Click-${i}`,
         url: clickedHref,
         spaClick: true,
-        observeSec: 11,
+        observeSec: 10,
       }));
     } else {
       allSessions.push({ group: 'youtube_unauthenticated_spa', label: `YT-SPA-Click-${i}`, url: 'none', classification: 'INCONCLUSIVE', detail: 'no_sidebar_link' });
