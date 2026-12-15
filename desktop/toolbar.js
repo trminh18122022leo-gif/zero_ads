@@ -31,15 +31,20 @@ function setSidebarExpanded(next,notify=true){
   if(notify)send('sidebar',{expanded:sidebarExpanded});
 }
 function toggleSidebar(){setSidebarExpanded(!sidebarExpanded,true);}
+function onActivate(el,fn){
+  if(!el)return;
+  el.addEventListener('click',fn);
+  el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn(e);}});
+}
 
 document.querySelector('#menu')?.addEventListener('click',toggleSidebar);
-document.querySelector('#sidebar-toggle')?.addEventListener('click',toggleSidebar);
-document.querySelector('#util-collapse')?.addEventListener('click',toggleSidebar);
-document.querySelector('#sidebar-search-btn')?.addEventListener('click',()=>input.focus());
-document.querySelector('#sidebar-profile')?.addEventListener('click',()=>send('hubPage',{page:'settings'}));
-document.querySelector('#util-save')?.addEventListener('click',()=>send('hubSave'));
-document.querySelector('#util-ambient')?.addEventListener('click',()=>send('ambient'));
-document.querySelector('#util-settings')?.addEventListener('click',()=>send('hubPage',{page:'settings'}));
+onActivate(document.querySelector('#sidebar-toggle'),toggleSidebar);
+onActivate(document.querySelector('#util-collapse'),toggleSidebar);
+onActivate(document.querySelector('#sidebar-search-btn'),()=>input.focus());
+onActivate(document.querySelector('#sidebar-profile'),()=>send('hubPage',{page:'settings'}));
+onActivate(document.querySelector('#util-save'),()=>send('hubSave'));
+onActivate(document.querySelector('#util-ambient'),()=>send('ambient'));
+onActivate(document.querySelector('#util-settings'),()=>send('hubPage',{page:'settings'}));
 
 for(const b of hubPages)b.onclick=()=>send('hubPage',{page:b.dataset.hubPage});
 for(const b of providerButtons)b.onclick=()=>b.dataset.id==='hub'?send('hubPage',{page:'home'}):send('select',{id:b.dataset.id});
@@ -62,7 +67,7 @@ function toggleTheme(){
 }
 try{document.body.classList.toggle('light',localStorage.getItem('sq-theme')!=='dark');}catch{document.body.classList.add('light');}
 theme.onclick=toggleTheme;
-document.querySelector('#util-theme')?.addEventListener('click',toggleTheme);
+onActivate(document.querySelector('#util-theme'),toggleTheme);
 
 const ambient=document.querySelector('#ambient');ambient.onclick=()=>send('ambient');
 const native=document.querySelector('#native-play'),sponsor=document.querySelector('#sponsor');
@@ -93,10 +98,14 @@ count.onclick=()=>send('filterHelp');
 count.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();send('filterHelp');}};
 
 const hubNavParent=p=>({local:'archive',live:'home',discovery:'home',recap:'settings',engines:'settings',favorites:'library',later:'library',subscriptions:'library',playlists:'library'}[p]||p);
+const tintMap={hub:[110,132,245],youtube:[235,68,94],music:[218,74,142],soundcloud:[245,112,38],nhaccuatui:[38,162,245]};
+const labelMap={home:'TRANG CHỦ',youtube:'YOUTUBE',music:'YT MUSIC',soundcloud:'SOUNDCLOUD',nhaccuatui:'NHACCUATUI',watch:'ĐANG PHÁT',library:'THƯ VIỆN',archive:'KHO LƯU TRỮ',history:'LỊCH SỬ',settings:'CÀI ĐẶT'};
 
 window.sq.onStatus(s=>{
   active=s.active;
   if(typeof s.hubPage==='string')hubPage=s.hubPage;
+  if(s.motionMode==='fluid'){document.body.classList.add('sq-motion-fluid');document.body.classList.remove('sq-motion-reduced');}
+  else if(s.motionMode==='reduced'){document.body.classList.add('sq-motion-reduced');document.body.classList.remove('sq-motion-fluid');}
   if(typeof s.sidebarExpanded==='boolean'&&s.sidebarExpanded!==sidebarExpanded)setSidebarExpanded(s.sidebarExpanded,false);
   renderNative(s);
   native.disabled=!s.nativeRunning&&(!s.nativeEligible||!['youtube','music'].includes(active));
@@ -118,7 +127,6 @@ window.sq.onStatus(s=>{
   document.body.classList.toggle('hub-active',active==='hub'&&!s.hubReady);
   renderRoutes(active);
 
-  // Unified active highlight across ALL 10 sidebar items (Home/Library/Archive/History/Settings + YouTube/Music/SoundCloud/NCT)
   const activeKey=active==='hub'?hubNavParent(hubPage):active;
   for(const b of navButtons){
     const selected=b.dataset.navKey===activeKey;
@@ -126,6 +134,10 @@ window.sq.onStatus(s=>{
     b.classList.toggle('active',selected);
     if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
   }
+  const vLabel=document.querySelector('#sq-util-vertical-label');
+  if(vLabel)vLabel.textContent=labelMap[activeKey]||'STREAMQUIET';
+  const tRgb=tintMap[active]||tintMap.hub;
+  window.SQShaderTint?.(tRgb[0],tRgb[1],tRgb[2]);
 
   for(const b of commands){
     const a=b.dataset.action;
@@ -165,6 +177,7 @@ window.sq.onError(msg=>{
   const b=document.querySelector('#status-indicator');b.hidden=false;b.title=msg;b.setAttribute('aria-label',msg);b.dataset.loading='false';
 });
 document.querySelector('#status-indicator').onclick=()=>send('modes');
+window.SQFluid?.mountAmbientShader?.();
 window.SQFluid?.attachRail(document.querySelector('#nav'),'button[aria-selected=true]');
 window.SQFluid?.attachDepth(document.querySelector('#nav'));
 send('status');

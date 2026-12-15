@@ -1,47 +1,50 @@
 <!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"><title>StreamQuiet</title><link rel="stylesheet" href="toolbar.css"><script src="fluid-motion.js" defer></script><script src="toolbar.js" defer></script></head><body>
-<aside id="sidebar" class="rail" aria-label="Điều hướng StreamQuiet">
+<aside id="sidebar" class="sq-sidebar-shell" aria-label="Điều hướng StreamQuiet">
   <div class="sq-side-main">
     <div class="sq-side-top">
-      <button id="sidebar-toggle" type="button" class="sq-side-brand" aria-label="Mở rộng / thu gọn thanh bên" title="Mở rộng thanh bên">
+      <div id="sidebar-toggle" role="button" tabindex="0" class="sq-side-brand" aria-label="Mở rộng / thu gọn thanh bên" title="Mở rộng thanh bên">
         <span class="sq-brand-orb" aria-hidden="true">▶</span>
         <span class="sq-brand-meta"><strong>StreamQuiet</strong><small>Personal space</small></span>
-      </button>
-      <button id="sidebar-search-btn" type="button" class="sq-side-search" aria-label="Tìm nhanh (Ctrl K)" title="Tìm nhanh (Ctrl K)">
+      </div>
+      <div id="sidebar-search-btn" role="button" tabindex="0" class="sq-side-search" aria-label="Tìm nhanh (Ctrl K)" title="Tìm nhanh (Ctrl K)">
         <svg class="sq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 21l-4.5-4.5 M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0"/></svg>
         <span class="sq-side-search-text">Tìm kiếm…</span>
         <kbd class="sq-side-kbd">⌘K</kbd>
-      </button>
+      </div>
     </div>
-    <nav id="nav" aria-label="Điều hướng chính">
-      <button data-id="hub" data-nav-key="home" aria-label="Trang chủ" title="Trang chủ" style="--sq-i:0"><span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-7H9v7H3z"/></svg></span><span class="nav-label">Trang chủ</span></button>
-      <button data-id="youtube" data-nav-key="youtube" aria-label="YouTube" title="YouTube" style="--sq-i:1"><span class="glyph"><svg class="provider-logo" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4.5" width="22" height="15" rx="5" fill="#FF0033"/><path d="M10 8l6 4-6 4z" fill="#fff"/></svg></span><span class="nav-label">YouTube</span></button>
-      <button data-id="music" data-nav-key="music" aria-label="YouTube Music" title="YouTube Music" style="--sq-i:2"><span class="glyph"><svg class="provider-logo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#FF0033"/><circle cx="12" cy="12" r="7.3" fill="none" stroke="#fff" stroke-width="1.15"/><path d="M10 8.4l6 3.6-6 3.6z" fill="#fff"/></svg></span><span class="nav-label">YouTube Music</span></button>
-      <button data-id="soundcloud" data-nav-key="soundcloud" aria-label="SoundCloud" title="SoundCloud" style="--sq-i:3"><span class="glyph"><svg class="provider-logo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#FF5500"/><path d="M6 14.8h11.2a2.6 2.6 0 0 0 .3-5.18 4.2 4.2 0 0 0-7.9-1.12 3.1 3.1 0 0 0-3.6 6.3z" fill="#fff"/></svg></span><span class="nav-label">SoundCloud</span></button>
-      <button data-id="nhaccuatui" data-nav-key="nhaccuatui" aria-label="NhacCuaTui" title="NhacCuaTui" style="--sq-i:4"><span class="glyph"><svg class="provider-logo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#0088FF"/><path d="M8.5 16.5V7.5l8-1.5v8.2a2.1 2.1 0 1 1-1.6-2V8.2l-4.8.9v7.4a2.1 2.1 0 1 1-1.6-2z" fill="#fff"/></svg></span><span class="nav-label">NhacCuaTui</span></button>
-      <div class="separator" aria-hidden="true"><span>Media</span></div>
-      <button data-hub-page="watch" data-nav-key="watch" aria-label="Đang phát" title="Đang phát" style="--sq-i:5"><span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3z M10 8l6 4-6 4z"/></svg></span><span class="nav-label">Đang phát</span></button>
-      <button data-hub-page="library" data-nav-key="library" aria-label="Thư viện" title="Thư viện" style="--sq-i:6"><span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4z M10 4h4v16h-4z M16 5l4-1 3 15-4 1z"/></svg></span><span class="nav-label">Thư viện</span></button>
-      <button data-hub-page="archive" data-nav-key="archive" aria-label="Kho lưu trữ" title="Kho lưu trữ" style="--sq-i:7"><span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v5H3z M5 11v9h14v-9 M10 15h4"/></svg></span><span class="nav-label">Kho lưu trữ</span></button>
-      <button data-hub-page="history" data-nav-key="history" aria-label="Lịch sử" title="Lịch sử" style="--sq-i:8"><span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6 M3 10a9 9 0 1 1 2 9 M12 7v6l4 2"/></svg></span><span class="nav-label">Lịch sử</span></button>
-      <div class="separator" aria-hidden="true"><span>Hệ thống</span></div>
-      <button data-hub-page="settings" data-nav-key="settings" aria-label="Cài đặt" title="Cài đặt" style="--sq-i:9"><span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 .01 0 M10 2h4l1 3 3 1 3-1 2 4-2 2v3l2 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 2-2v-3L1 9l2-4 3 1 3-1z"/></svg></span><span class="nav-label">Cài đặt</span></button>
-    </nav>
+    <div class="rail">
+      <nav id="nav" aria-label="Điều hướng chính">
+        <button data-id="hub" data-nav-key="home" aria-label="Trang chủ" title="Trang chủ" style="--sq-i:0"><span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-7H9v7H3z"/></svg></span><span class="nav-label">Trang chủ</span></button>
+        <button data-id="youtube" data-nav-key="youtube" aria-label="YouTube" title="YouTube" style="--sq-i:1"><span class="glyph"><svg class="provider-logo" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4.5" width="22" height="15" rx="5" fill="#FF0033"/><path d="M10 8l6 4-6 4z" fill="#fff"/></svg></span><span class="nav-label">YouTube</span></button>
+        <button data-id="music" data-nav-key="music" aria-label="YouTube Music" title="YouTube Music" style="--sq-i:2"><span class="glyph"><svg class="provider-logo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#FF0033"/><circle cx="12" cy="12" r="7.3" fill="none" stroke="#fff" stroke-width="1.15"/><path d="M10 8.4l6 3.6-6 3.6z" fill="#fff"/></svg></span><span class="nav-label">YouTube Music</span></button>
+        <button data-id="soundcloud" data-nav-key="soundcloud" aria-label="SoundCloud" title="SoundCloud" style="--sq-i:3"><span class="glyph"><svg class="provider-logo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#FF5500"/><path d="M6 14.8h11.2a2.6 2.6 0 0 0 .3-5.18 4.2 4.2 0 0 0-7.9-1.12 3.1 3.1 0 0 0-3.6 6.3z" fill="#fff"/></svg></span><span class="nav-label">SoundCloud</span></button>
+        <button data-id="nhaccuatui" data-nav-key="nhaccuatui" aria-label="NhacCuaTui" title="NhacCuaTui" style="--sq-i:4"><span class="glyph"><svg class="provider-logo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#0088FF"/><path d="M8.5 16.5V7.5l8-1.5v8.2a2.1 2.1 0 1 1-1.6-2V8.2l-4.8.9v7.4a2.1 2.1 0 1 1-1.6-2z" fill="#fff"/></svg></span><span class="nav-label">NhacCuaTui</span></button>
+        <div class="separator" aria-hidden="true"><span>Media</span></div>
+        <button data-hub-page="watch" data-nav-key="watch" aria-label="Đang phát" title="Đang phát" style="--sq-i:5"><span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3z M10 8l6 4-6 4z"/></svg></span><span class="nav-label">Đang phát</span></button>
+        <button data-hub-page="library" data-nav-key="library" aria-label="Thư viện" title="Thư viện" style="--sq-i:6"><span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4z M10 4h4v16h-4z M16 5l4-1 3 15-4 1z"/></svg></span><span class="nav-label">Thư viện</span></button>
+        <button data-hub-page="archive" data-nav-key="archive" aria-label="Kho lưu trữ" title="Kho lưu trữ" style="--sq-i:7"><span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v5H3z M5 11v9h14v-9 M10 15h4"/></svg></span><span class="nav-label">Kho lưu trữ</span></button>
+        <button data-hub-page="history" data-nav-key="history" aria-label="Lịch sử" title="Lịch sử" style="--sq-i:8"><span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6 M3 10a9 9 0 1 1 2 9 M12 7v6l4 2"/></svg></span><span class="nav-label">Lịch sử</span></button>
+        <div class="separator" aria-hidden="true"><span>Hệ thống</span></div>
+        <button data-hub-page="settings" data-nav-key="settings" aria-label="Cài đặt" title="Cài đặt" style="--sq-i:9"><span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 .01 0 M10 2h4l1 3 3 1 3-1 2 4-2 2v3l2 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 2-2v-3L1 9l2-4 3 1 3-1z"/></svg></span><span class="nav-label">Cài đặt</span></button>
+      </nav>
+    </div>
     <div class="sq-side-dots" aria-hidden="true">
       <span class="sq-dot sq-dot-yt"></span>
       <span class="sq-dot sq-dot-sc"></span>
       <span class="sq-dot sq-dot-nct"></span>
     </div>
-    <button id="sidebar-profile" type="button" class="sq-side-profile" aria-label="Hồ sơ & Cài đặt" title="Hồ sơ hiện tại">
+    <div id="sidebar-profile" role="button" tabindex="0" class="sq-side-profile" aria-label="Hồ sơ & Cài đặt" title="Hồ sơ hiện tại">
       <span class="sq-side-avatar">MĂ</span>
       <span class="sq-side-profile-meta"><strong>Mặc định</strong><small>Hồ sơ cục bộ</small></span>
-    </button>
+    </div>
   </div>
   <div class="sq-side-utility" aria-label="Tiện ích nhanh">
-    <button id="util-collapse" type="button" class="sq-util-btn sq-util-collapse" aria-label="Thu gọn thanh bên" title="Thu gọn"><svg class="sq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-    <button id="util-save" type="button" class="sq-util-btn" aria-label="Lưu nội dung mới" title="Lưu nội dung"><svg class="sq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14 M5 12h14"/></svg></button>
-    <button id="util-theme" type="button" class="sq-util-btn" aria-label="Đổi giao diện sáng/tối" title="Đổi giao diện"><svg class="sq-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2 M12 20v2 M2 12h2 M20 12h2"/></svg></button>
-    <button id="util-ambient" type="button" class="sq-util-btn" aria-label="Ambient Light" title="Ambient Visual Engine"><svg class="sq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg></button>
-    <button id="util-settings" type="button" class="sq-util-btn sq-util-bottom" aria-label="Cài đặt" title="Cài đặt"><svg class="sq-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3 M12 19v3 M4.9 4.9l2.1 2.1 M17 17l2.1 2.1 M2 12h3 M19 12h3 M4.9 19.1L7 17 M17 7l2.1-2.1"/></svg></button>
+    <div id="util-collapse" role="button" tabindex="0" class="sq-util-btn sq-util-collapse" aria-label="Thu gọn thanh bên" title="Thu gọn"><svg class="sq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></div>
+    <div id="util-save" role="button" tabindex="0" class="sq-util-btn" aria-label="Lưu nội dung mới" title="Lưu nội dung"><svg class="sq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14 M5 12h14"/></svg></div>
+    <div id="util-theme" role="button" tabindex="0" class="sq-util-btn" aria-label="Đổi giao diện sáng/tối" title="Đổi giao diện"><svg class="sq-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2 M12 20v2 M2 12h2 M20 12h2"/></svg></div>
+    <div id="util-ambient" role="button" tabindex="0" class="sq-util-btn" aria-label="Ambient Light" title="Ambient Visual Engine"><svg class="sq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg></div>
+    <div id="util-settings" role="button" tabindex="0" class="sq-util-btn sq-util-bottom" aria-label="Cài đặt" title="Cài đặt"><svg class="sq-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3 M12 19v3 M4.9 4.9l2.1 2.1 M17 17l2.1 2.1 M2 12h3 M19 12h3 M4.9 19.1L7 17 M17 7l2.1-2.1"/></svg></div>
+    <span id="sq-util-vertical-label" class="sq-util-vertical-label" aria-hidden="true">HOME</span>
   </div>
 </aside>
 <header>

@@ -270,7 +270,11 @@ body.collapsed aside#sidebar{
 body.collapsed main{margin-left:calc(var(--rail-expanded) + 26px)}
 body.collapsed footer{left:calc(var(--rail-expanded) + 26px)}
 
+.sq-metaball-canvas{
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;overflow:visible;
+}
 .sq-side-main{
+  position:relative;z-index:2;
   display:flex;flex-direction:column;min-width:0;min-height:0;
   overflow-y:auto;overflow-x:hidden;scrollbar-width:none;
   gap:6px;padding:2px 0;
@@ -395,36 +399,20 @@ body.light aside#sidebar #nav button.active{
 }
 aside#sidebar #nav button:hover:not(.active){color:#ffffff}
 
-/* THE SIGNATURE LIQUID METABALL ACTIVE INDICATOR */
+/* Layered Frosted Glass Capsule feel on inactive buttons in Expanded mode */
+body.collapsed aside#sidebar #nav button:not(.active){
+  background:linear-gradient(155deg,rgba(255,255,255,.11),rgba(255,255,255,.04) 65%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 6px rgba(6,8,20,.14);
+}
+/* Real-time SVG Metaball draws the continuous active entity; marker stays geometry-synced */
 aside#sidebar #nav .sq-fluid-marker{
   position:absolute;top:0;left:0;z-index:0;pointer-events:none;
+  background:transparent;border:0;box-shadow:none;will-change:transform;
+}
+aside#sidebar #nav:not(.sq-fluid-ready) button.active{
   background:var(--sq-v10-white);
-  border:0;
-  border-radius:50%;
-  box-shadow:
-    inset 0 1px 1px #ffffff,
-    0 6px 18px rgba(8,10,24,.34),
-    0 0 0 1px rgba(255,255,255,.85);
-  transform-origin:center center;
-  transition:border-radius 360ms var(--sq-ease-morph),box-shadow 260ms ease;
-  will-change:transform;
 }
-body.collapsed aside#sidebar #nav .sq-fluid-marker{
-  border-radius:16px 0 0 16px;
-  box-shadow:-4px 6px 20px rgba(8,10,24,.24);
-}
-/* Concave liquid fillets that fuse the white active capsule seamlessly into the right white utility rail */
-.sq-liquid-bridge{
-  position:absolute;right:0;width:18px;height:18px;
-  fill:var(--sq-v10-white);pointer-events:none;
-  opacity:0;transform:scale(.4);
-  transition:opacity 240ms var(--sq-ease-fluid),transform 300ms var(--sq-ease-morph);
-}
-.sq-liquid-bridge-top{top:-17.5px;transform-origin:100% 100%}
-.sq-liquid-bridge-bottom{bottom:-17.5px;transform-origin:100% 0%}
-body.collapsed aside#sidebar #nav .sq-liquid-bridge{
-  opacity:1;transform:scale(1);transition-delay:110ms;
-}
+.sq-liquid-bridge{display:none}
 
 /* Colored provider status dots & bottom Profile Avatar (Glassy Sidebar V10 bottom section) */
 .sq-side-dots{
@@ -465,14 +453,15 @@ body.collapsed .sq-side-profile{
 body.collapsed .sq-side-profile-meta{max-width:140px;opacity:1;transform:none;transition-delay:140ms}
 aside#sidebar .sidefoot{display:none!important}
 
-/* THE PURE-WHITE RIGHT-EDGE SECONDARY UTILITY CAPSULE (Glassy Sidebar V10 0:01.5-0:05.0) */
+/* Right-Edge Secondary Utility Spine (rendered transparently over SVG Metaball Spine) */
 .sq-side-utility{
+  position:relative;z-index:2;
   display:flex;flex-direction:column;align-items:center;gap:8px;
   padding:8px 4px;
   border-radius:22px;
-  background:var(--sq-v10-white);
+  background:transparent;
   color:var(--sq-v10-ink-dark);
-  box-shadow:inset 0 1px 0 #fff,0 6px 20px rgba(8,10,24,.22);
+  box-shadow:none;
   opacity:0;pointer-events:none;overflow:hidden;
   transform:translate3d(14px,0,0) scaleX(.6);
   transform-origin:100% 50%;
@@ -552,22 +541,27 @@ body.light .panel:not(.date-panel)::before,body.light .tile::before,body.light .
 .panel:not(.date-panel)>*,.tile>*,.quick-link>*{position:relative;z-index:1}
 
 /* Platform Breakdown Animated Bar Chart Bento Card (Dashboard V18) */
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(130,148,196,.28);border-radius:999px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:rgba(130,148,196,.48);background-clip:content-box}
 .sq-chart-card{display:grid;gap:12px}
 .sq-chart-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
 .sq-chart-head h2{margin:0}
 .sq-chart-bars{
   display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;
-  align-items:end;height:112px;padding:8px 4px 2px;
+  align-items:end;height:132px;padding:6px 4px 2px;
 }
-.sq-chart-col{display:flex;flex-direction:column;align-items:center;gap:6px;height:100%}
+.sq-chart-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:100%}
 .sq-bar-num{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
 .sq-bar-track{
-  width:100%;max-width:44px;flex:1;min-height:46px;
-  border-radius:12px;background:var(--raised);
-  display:flex;align-items:flex-end;overflow:hidden;padding:3px;
+  position:relative;width:100%;max-width:46px;height:78px;flex:none;
+  border-radius:14px;background:var(--raised);
+  overflow:hidden;
 }
 .sq-bar-fill{
-  width:100%;height:var(--sq-bar-h,20%);border-radius:9px;
+  position:absolute;left:3px;right:3px;bottom:3px;
+  height:calc(max(18%, var(--sq-bar-h,20%)) - 6px);border-radius:10px;
   background:linear-gradient(180deg,var(--sq-bar-c,#9b82e8),color-mix(in srgb,var(--sq-bar-c,#9b82e8) 68%,#1e1b2e));
   transform:scaleY(0);transform-origin:bottom center;
   transition:transform 620ms var(--sq-ease-spring);
@@ -587,53 +581,71 @@ body.light .panel:not(.date-panel)::before,body.light .tile::before,body.light .
 }
 .sq-progress-fill.sq-bar-ready{transform:scaleX(1)}
 
-/* ---------- 3. DASHBOARD V18 MULTI-STAGE CHOREOGRAPHY & PAGE TRANSITIONS ---------- */
-@media(prefers-reduced-motion:no-preference){
-  #screen{transition:opacity 115ms ease-out,transform 115ms ease-out}
-  #screen.page-exit{opacity:0;transform:translate3d(0,-6px,0) scale(.992);pointer-events:none}
-  #screen.page-enter{animation:sq18-stage-in 360ms var(--sq-ease-fluid) both}
-  @keyframes sq18-stage-in{
-    from{opacity:.01;transform:translate3d(0,10px,0) scale(.994)}
-    to{opacity:1;transform:none}
-  }
-  /* Stage 3 & 4: Hero first, then Bento cards staggered cleanly */
-  body.sq-ready .hero,
-  #screen.page-enter .hero{
-    animation:sq18-hero-reveal 480ms var(--sq-ease-fluid) both;
-  }
-  @keyframes sq18-hero-reveal{
-    from{opacity:0;transform:translate3d(0,14px,0) scale(.972)}
-    to{opacity:1;transform:none}
-  }
-  body.sq-ready .metric-grid>.metric,
-  #screen.page-enter .metric-grid>.metric,
-  body.sq-ready .sq-chart-card,
-  #screen.page-enter .sq-chart-card,
-  body.sq-ready .dash-right>*,
-  #screen.page-enter .dash-right>*,
-  #screen.page-enter .grid>.tile:nth-child(-n+9),
-  #screen.page-enter .section:nth-child(-n+6){
-    animation:sq18-bento-in 420ms var(--sq-ease-fluid) both;
-  }
-  body.sq-ready .metric-grid>.metric:nth-child(1),#screen.page-enter .metric-grid>.metric:nth-child(1){animation-delay:80ms}
-  body.sq-ready .metric-grid>.metric:nth-child(2),#screen.page-enter .metric-grid>.metric:nth-child(2){animation-delay:140ms}
-  body.sq-ready .metric-grid>.metric:nth-child(3),#screen.page-enter .metric-grid>.metric:nth-child(3){animation-delay:200ms}
-  body.sq-ready .sq-chart-card,#screen.page-enter .sq-chart-card{animation-delay:240ms}
-  body.sq-ready .dash-right>:nth-child(1),#screen.page-enter .dash-right>:nth-child(1){animation-delay:110ms}
-  body.sq-ready .dash-right>:nth-child(2),#screen.page-enter .dash-right>:nth-child(2){animation-delay:175ms}
-  body.sq-ready .dash-right>:nth-child(3),#screen.page-enter .dash-right>:nth-child(3){animation-delay:240ms}
-  body.sq-ready .dash-right>:nth-child(4),#screen.page-enter .dash-right>:nth-child(4){animation-delay:305ms}
-  #screen.page-enter .grid>.tile:nth-child(1){animation-delay:60ms}
-  #screen.page-enter .grid>.tile:nth-child(2){animation-delay:100ms}
-  #screen.page-enter .grid>.tile:nth-child(3){animation-delay:140ms}
-  #screen.page-enter .grid>.tile:nth-child(4){animation-delay:180ms}
-  #screen.page-enter .grid>.tile:nth-child(5){animation-delay:220ms}
-  #screen.page-enter .grid>.tile:nth-child(6){animation-delay:260ms}
-  #screen.page-enter .grid>.tile:nth-child(n+7){animation-delay:300ms}
-  @keyframes sq18-bento-in{
-    from{opacity:0;transform:translate3d(0,14px,0) scale(.975)}
-    to{opacity:1;transform:none}
-  }
+/* ---------- 3. DASHBOARD V18 CHOREOGRAPHY, WAVE CHARTS, ODOMETER & PAGE TRANSITIONS ---------- */
+#sq-webgl-caustics{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.88}
+.layout{position:relative;z-index:1;transition:transform 320ms var(--sq-ease-fluid),filter 320ms var(--sq-ease-fluid)}
+footer#now{transition:transform 320ms var(--sq-ease-fluid),filter 320ms var(--sq-ease-fluid),left 420ms var(--sq-ease-morph),background 220ms ease}
+body.sq-dialog-open .layout,body.sq-dialog-open footer#now{
+  transform:scale(.982);filter:brightness(.82) saturate(.9);
+}
+dialog::backdrop{
+  background:rgba(8,10,20,.52);
+  backdrop-filter:blur(12px) saturate(135%);-webkit-backdrop-filter:blur(12px) saturate(135%);
+}
+.sq-word{display:inline-block;will-change:transform,opacity,filter}
+.hero-art{position:relative;overflow:visible}
+.hero-art-ring{
+  position:absolute;inset:-14px;border-radius:50%;
+  border:1.5px solid rgba(255,255,255,.38);
+  box-shadow:inset 0 0 18px rgba(176,198,255,.32);
+  pointer-events:none;
+}
+.hero-art-glyph{position:relative;z-index:2;text-shadow:0 6px 20px rgba(10,16,42,.38)}
+.sq-odo-col{
+  display:inline-flex;flex-direction:column;height:1.08em;line-height:1.08em;
+  overflow:hidden;vertical-align:bottom;font-variant-numeric:tabular-nums;
+}
+.sq-odo-strip{display:flex;flex-direction:column;will-change:transform}
+.sq-odo-strip>span{height:1.08em;line-height:1.08em;display:block}
+.sq-wave-svg{width:100%;height:64px;overflow:visible;margin-top:4px;display:block}
+.sq-wave-path{
+  fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;
+  filter:drop-shadow(0 4px 10px color-mix(in srgb,var(--accent) 45%,transparent));
+}
+.sq-wave-area{fill:url(#sq-wave-grad)}
+.sq-wave-dot{
+  fill:var(--surface);stroke:var(--accent);stroke-width:2.2;
+  opacity:0;transform-box:fill-box;transform-origin:center;
+  transition:opacity 360ms var(--sq-ease-fluid),transform 400ms var(--sq-ease-spring);
+}
+.sq-wave-dot.sq-dot-in{opacity:1;transform:scale(1)}
+.panel:not(.metric):not(.date-panel)::after,.tile::after,.quick-link::after,.hero::after{
+  content:'';position:absolute;inset:0;border-radius:inherit;padding:1.25px;pointer-events:none;z-index:2;
+  background:linear-gradient(var(--sq-angle,135deg),rgba(255,255,255,.52),rgba(166,192,255,.22) 28%,transparent 60%);
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;
+  opacity:calc(.24 + var(--sq-spot-o,0) * .76);
+  transition:opacity 220ms ease;
+}
+.sq-eq{display:inline-flex;align-items:flex-end;justify-content:center;gap:2.5px;width:18px;height:16px}
+.sq-eq-bar{
+  width:2.5px;height:40%;border-radius:2px;background:currentColor;display:block;
+  transform-origin:bottom center;transition:height 220ms ease,transform 220ms ease;
+}
+.sq-eq-bar:nth-child(2){height:75%}
+.sq-eq-bar:nth-child(3){height:55%}
+.sq-eq-bar:nth-child(4){height:88%}
+footer#now[data-media-loaded=true] .now-art{
+  background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 42%,#242a44),#181c30);
+  box-shadow:0 0 18px color-mix(in srgb,var(--accent) 34%,transparent);
+}
+
+body:not(.sq-motion-reduced) #screen{transition:opacity 115ms ease-out,transform 115ms ease-out}
+body:not(.sq-motion-reduced) #screen.page-exit{opacity:0;transform:translate3d(0,-6px,0) scale(.992);pointer-events:none}
+body:not(.sq-motion-reduced) #screen.page-enter{animation:sq18-stage-in 340ms var(--sq-ease-fluid) both}
+@keyframes sq18-stage-in{
+  from{opacity:.01;transform:translate3d(0,8px,0) scale(.995)}
+  to{opacity:1;transform:none}
 }
 
 /* ---------- 4. MICRO-INTERACTIONS: LIQUID TOGGLE, SEARCH FOCUS & CAPSULE TOAST ---------- */
@@ -678,11 +690,17 @@ body.light #toast{background:rgba(28,30,44,.92);color:#fff}
   aside#sidebar{left:6px;padding:6px 4px;border-radius:26px}
   body:not(.collapsed) aside#sidebar #nav button{width:36px;height:36px;min-height:36px}
 }
+body.sq-motion-reduced *,
+body.sq-motion-reduced *::before,
+body.sq-motion-reduced *::after{animation:none!important;transition:none!important}
+body.sq-motion-reduced .sq-booting aside#sidebar,body.sq-motion-reduced .sq-booting main{opacity:1!important;transform:none!important}
+body.sq-motion-reduced .sq-bar-fill,body.sq-motion-reduced .sq-progress-fill{transform:none!important}
 @media(prefers-reduced-motion:reduce){
-  body.sq-booting aside#sidebar,body.sq-booting main{opacity:1!important;transform:none!important}
-  .sq-bar-fill,.sq-progress-fill{transform:none!important;transition:none!important}
-  .sq-glass-tooltip{transition:none!important}
-  aside#sidebar,.sq-side-utility,.sq-util-btn,.sq-liquid-bridge{transition:none!important}
+  body:not(.sq-motion-fluid) *,
+  body:not(.sq-motion-fluid) *::before,
+  body:not(.sq-motion-fluid) *::after{animation:none!important;transition:none!important}
+  body:not(.sq-motion-fluid).sq-booting aside#sidebar,body:not(.sq-motion-fluid).sq-booting main{opacity:1!important;transform:none!important}
+  body:not(.sq-motion-fluid) .sq-bar-fill,body:not(.sq-motion-fluid) .sq-progress-fill{transform:none!important}
 }
 
 /* Embedded inside unified Electron shell: suppress duplicate Hub header & sidebar so
@@ -823,28 +841,42 @@ body.light .sq-bar-track{
 }
 .sq-progress-fill.is-empty{box-shadow:none}
 
-@media(prefers-reduced-motion:no-preference){
-  .hero-art{animation:sq18-orb-float 7s ease-in-out infinite}
-  @keyframes sq18-orb-float{
-    0%,100%{transform:rotate(-28deg) translate3d(0,0,0)}
-    50%{transform:rotate(-25deg) translate3d(-4px,-7px,0)}
-  }
-  .sq-bar-fill.sq-bar-ready{
-    animation:sq18-bar-pulse 3.4s ease-in-out infinite;
-    animation-delay:var(--sq-bar-delay,0ms);
-  }
-  @keyframes sq18-bar-pulse{
-    0%,100%{transform:scaleY(1);filter:brightness(1)}
-    50%{transform:scaleY(1.09);filter:brightness(1.16)}
-  }
-  .sq-progress-track::after{
-    animation:sq18-track-sweep 3.2s var(--sq-ease-fluid) infinite;
-  }
-  @keyframes sq18-track-sweep{
-    0%{transform:translateX(0)}
-    100%{transform:translateX(390%)}
-  }
+body:not(.sq-motion-reduced) .hero-art{animation:sq18-orb-float 7s ease-in-out infinite}
+body:not(.sq-motion-reduced) .hero-art-ring{animation:sq18-ring-breathe 5.5s ease-in-out infinite}
+@keyframes sq18-orb-float{
+  0%,100%{transform:rotate(-28deg) translate3d(0,0,0)}
+  50%{transform:rotate(-25deg) translate3d(-4px,-7px,0)}
 }
-@media(prefers-reduced-motion:reduce){
-  .hero-art,.sq-bar-fill.sq-bar-ready,.sq-progress-track::after{animation:none!important}
+@keyframes sq18-ring-breathe{
+  0%,100%{transform:scale(.94);opacity:.55}
+  50%{transform:scale(1.08);opacity:.92}
+}
+body:not(.sq-motion-reduced) .sq-bar-fill.sq-bar-ready{
+  animation:sq18-bar-pulse 3.4s ease-in-out infinite;
+  animation-delay:var(--sq-bar-delay,0ms);
+}
+@keyframes sq18-bar-pulse{
+  0%,100%{transform:scaleY(1);filter:brightness(1)}
+  50%{transform:scaleY(1.09);filter:brightness(1.16)}
+}
+body:not(.sq-motion-reduced) .sq-progress-track::after{
+  animation:sq18-track-sweep 3.2s var(--sq-ease-fluid) infinite;
+}
+@keyframes sq18-track-sweep{
+  0%{transform:translateX(0)}
+  100%{transform:translateX(390%)}
+}
+body:not(.sq-motion-reduced) footer#now[data-media-loaded=true] .sq-eq-bar{
+  animation:sq18-eq-dance .9s ease-in-out infinite alternate;
+}
+body:not(.sq-motion-reduced) footer#now[data-media-loaded=true] .sq-eq-bar:nth-child(2){animation-delay:.18s}
+body:not(.sq-motion-reduced) footer#now[data-media-loaded=true] .sq-eq-bar:nth-child(3){animation-delay:.36s}
+body:not(.sq-motion-reduced) footer#now[data-media-loaded=true] .sq-eq-bar:nth-child(4){animation-delay:.54s}
+@keyframes sq18-eq-dance{
+  0%{transform:scaleY(.38)}
+  100%{transform:scaleY(1.12)}
+}
+.player .placeholder{
+  background:radial-gradient(ellipse at 30% 25%,rgba(116,144,238,.22),transparent 58%),radial-gradient(circle at 75% 75%,rgba(130,96,220,.18),transparent 55%),linear-gradient(160deg,#121624,#0a0d16);
+  color:rgba(226,234,252,.78);font-weight:500;
 }
