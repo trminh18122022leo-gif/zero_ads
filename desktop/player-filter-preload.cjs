@@ -1,39 +1,561 @@
 'use strict';
 // Runs at document start in the sandboxed preload; no privileged API exposed to page.
 // The main-world function is self-contained because Electron serializes it.
-function installPlayerFilter(){
- const allowed=['www.youtube.com','youtube.com','m.youtube.com','music.youtube.com'];
- if(location.protocol!=='https:'||!allowed.includes(location.hostname)||location.port)return false;
- const fields=['adPlacements','playerAds','adSlots','adBreakHeartbeatParams'];
- const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
- // Only ordinary successful player responses. Never touch stream URLs, DRM, login or entitlement.
- function prune(o){try{if(!o||typeof o!=='object'||Array.isArray(o)||!own(o,'videoDetails')||!own(o,'playabilityStatus')||o.playabilityStatus?.status!=='OK'||!o.videoDetails||typeof o.videoDetails.videoId!=='string'||!o.streamingData||typeof o.streamingData!=='object')return o;for(const k of fields)if(own(o,k))delete o[k];}catch{}return o;}
- // Initial player response is often assigned directly, without JSON.parse or fetch.
- // Hook only configurable ordinary own data properties; leave accessors untouched.
- try{const key='ytInitialPlayerResponse',desc=Object.getOwnPropertyDescriptor(globalThis,key);if(!desc||desc.configurable&&Object.hasOwn(desc,'value')&&desc.writable){let value=prune(desc?.value);Object.defineProperty(globalThis,key,{configurable:true,enumerable:desc?.enumerable??true,get(){return value;},set(v){value=prune(v);}});}}catch{}
- const originalParse=JSON.parse;
- const originalJson=Response.prototype.json;
- const isPlayerEndpoint=raw=>{try{const u=new URL(raw);return u.protocol==='https:'&&allowed.includes(u.hostname)&&!u.port&&u.pathname==='/youtubei/v1/player';}catch{return false;}};
- try{JSON.parse=function(...args){return prune(Reflect.apply(originalParse,this,args));};}catch{}
- try{Response.prototype.json=function(...args){const eligible=isPlayerEndpoint(this.url);const p=Reflect.apply(originalJson,this,args);return eligible?p.then(prune):p;};}catch{}
- // Some clients use XHR responseType=json. Do not change responseText or other endpoint data.
- try{if(typeof XMLHttpRequest!=='undefined'){const proto=XMLHttpRequest.prototype,d=Object.getOwnPropertyDescriptor(proto,'response');if(d?.configurable&&typeof d.get==='function')Object.defineProperty(proto,'response',{...d,get(){const result=Reflect.apply(d.get,this,[]);return this.responseType==='json'&&isPlayerEndpoint(this.responseURL)?prune(result):result;}});}}catch{}
- return JSON.parse!==originalParse||Response.prototype.json!==originalJson;
+function installPlayerFilter() {
+  const allowed = ['www.youtube.com', 'youtube.com', 'm.youtube.com', 'music.youtube.com'];
+  if (location.protocol !== 'https:' || !allowed.includes(location.hostname) || location.port) return false;
+  const playerAdFields = ['adPlacements', 'playerAds', 'adSlots', 'adBreakHeartbeatParams', 'adBreakParams'];
+  const feedAdKeys = [
+    'adSlotRenderer',
+    'promotedSparklesWebRenderer',
+    'promotedVideoRenderer',
+    'displayAdRenderer',
+    'inFeedAdLayoutRenderer',
+    'bannerPromoRenderer',
+    'statementBannerRenderer',
+    'feedAdMetadataViewModel',
+    'playerLegacyDesktopWatchAdsRenderer',
+  ];
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+
+  // Only prune ad metadata from ordinary successful player responses.
+  // Never touch streamingData, DRM, login, age-gate, or entitlement fields.
+  function pruneSinglePlayer(o) {
+    if (
+      !o ||
+      typeof o !== 'object' ||
+      Array.isArray(o) ||
+      !own(o, 'videoDetails') ||
+      !own(o, 'playabilityStatus') ||
+      o.playabilityStatus?.status !== 'OK' ||
+      !o.videoDetails ||
+      typeof o.videoDetails.videoId !== 'string' ||
+      !o.streamingData ||
+      typeof o.streamingData !== 'object'
+    ) {
+      return false;
+    }
+    let pruned = false;
+    for (const k of playerAdFields) {
+      if (own(o, k)) {
+        delete o[k];
+        pruned = true;
+      }
+    }
+    return pruned;
+  }
+
+  function pruneFeedAds(node, depth) {
+    if (!node || typeof node !== 'object' || depth > 14) return;
+    if (Array.isArray(node)) {
+      for (let i = node.length - 1; i >= 0; i--) {
+        const item = node[i];
+        if (item && typeof item === 'object' && !Array.isArray(item)) {
+          if (feedAdKeys.some(k => own(item, k))) {
+            node.splice(i, 1);
+            continue;
+          }
+          // Shorts reel ad entries
+          if (item?.command?.reelWatchEndpoint?.adClientParams?.isAd) {
+            node.splice(i, 1);
+            continue;
+          }
+        }
+        pruneFeedAds(item, depth + 1);
+      }
+      return;
+    }
+    if (own(node, 'adPlacements') || own(node, 'adSlots') || own(node, 'playerAds')) {
+      pruneSinglePlayer(node);
+    }
+    if (own(node, 'playerResponse') && node.playerResponse && typeof node.playerResponse === 'object') {
+      pruneSinglePlayer(node.playerResponse);
+    }
+    for (const k of Object.keys(node)) {
+      if (k === 'streamingData' || k === 'formats' || k === 'adaptiveFormats' || k === 'captions' || k === 'microformat') continue;
+      const v = node[k];
+      if (v && typeof v === 'object') pruneFeedAds(v, depth + 1);
+    }
+  }
+
+  function prune(o) {
+    try {
+      if (!o || typeof o !== 'object') return o;
+      // Handle array-wrapped responses (e.g. /youtubei/v1/get_watch returns [{playerResponse}, {watchNextResponse}])
+      if (Array.isArray(o)) {
+        for (const item of o) {
+          if (!item || typeof item !== 'object') continue;
+          pruneSinglePlayer(item);
+          if (own(item, 'playerResponse')) pruneSinglePlayer(item.playerResponse);
+          if (own(item, 'watchNextResponse')) pruneFeedAds(item.watchNextResponse, 0);
+          if (own(item, 'response')) pruneFeedAds(item.response, 0);
+        }
+        return o;
+      }
+      // Standard /youtubei/v1/player or ytInitialPlayerResponse
+      if (pruneSinglePlayer(o)) return o;
+      // Wrapped playerResponse (/get_watch, /resolve_url, /playlist)
+      if (own(o, 'playerResponse')) pruneSinglePlayer(o.playerResponse);
+      const prefetch = o?.endpoint?.watchEndpoint?.unserializedPrefetchData?.playerResponse;
+      if (prefetch) pruneSinglePlayer(prefetch);
+      // Shorts sequence / browse / search / next feed ads
+      if (own(o, 'reelWatchSequenceResponse') || own(o, 'contents') || own(o, 'onResponseReceivedEndpoints') || own(o, 'onResponseReceivedActions') || own(o, 'entries')) {
+        pruneFeedAds(o, 0);
+      }
+    } catch {}
+    return o;
+  }
+
+  // Initial globals assigned directly by inline scripts before any fetch/XHR
+  for (const key of ['ytInitialPlayerResponse', 'ytInitialData']) {
+    try {
+      const desc = Object.getOwnPropertyDescriptor(globalThis, key);
+      if (!desc || (desc.configurable && Object.hasOwn(desc, 'value') && desc.writable)) {
+        let value = prune(desc?.value);
+        Object.defineProperty(globalThis, key, {
+          configurable: true,
+          enumerable: desc?.enumerable ?? true,
+          get() { return value; },
+          set(v) { value = prune(v); },
+        });
+      }
+    } catch {}
+  }
+
+  const originalParse = JSON.parse;
+  const originalJson = typeof Response !== 'undefined' ? Response.prototype.json : null;
+  const originalText = typeof Response !== 'undefined' ? Response.prototype.text : null;
+
+  const isPlayerEndpoint = raw => {
+    try {
+      const u = new URL(raw, location.href);
+      return u.protocol === 'https:' && allowed.includes(u.hostname) && !u.port && (
+        u.pathname === '/youtubei/v1/player' ||
+        u.pathname === '/youtubei/v1/get_watch' ||
+        u.pathname === '/youtubei/v1/navigation/resolve_url' ||
+        u.pathname === '/youtubei/v1/reel/reel_watch_sequence' ||
+        u.pathname === '/youtubei/v1/next'
+      );
+    } catch {
+      return false;
+    }
+  };
+
+  try {
+    JSON.parse = function (...args) {
+      return prune(Reflect.apply(originalParse, this, args));
+    };
+  } catch {}
+
+  if (originalJson) {
+    try {
+      Response.prototype.json = function (...args) {
+        const eligible = isPlayerEndpoint(this.url);
+        const p = Reflect.apply(originalJson, this, args);
+        return eligible ? p.then(prune) : p;
+      };
+    } catch {}
+  }
+
+  if (originalText) {
+    try {
+      Response.prototype.text = function (...args) {
+        const eligible = isPlayerEndpoint(this.url);
+        const p = Reflect.apply(originalText, this, args);
+        if (!eligible) return p;
+        return p.then(text => {
+          if (typeof text !== 'string' || !text) return text;
+          if (!text.includes('"adPlacements"') && !text.includes('"adSlots"') && !text.includes('"playerAds"') && !text.includes('"adSlotRenderer"')) {
+            return text;
+          }
+          try {
+            const parsed = Reflect.apply(originalParse, JSON, [text]);
+            prune(parsed);
+            return JSON.stringify(parsed);
+          } catch {
+            return text;
+          }
+        });
+      };
+    } catch {}
+  }
+
+  // XHR response & responseText on player/watch endpoints
+  try {
+    if (typeof XMLHttpRequest !== 'undefined') {
+      const proto = XMLHttpRequest.prototype;
+      const dResp = Object.getOwnPropertyDescriptor(proto, 'response');
+      if (dResp?.configurable && typeof dResp.get === 'function') {
+        Object.defineProperty(proto, 'response', {
+          ...dResp,
+          get() {
+            const result = Reflect.apply(dResp.get, this, []);
+            if (!isPlayerEndpoint(this.responseURL)) return result;
+            if (this.responseType === 'json') return prune(result);
+            if ((this.responseType === '' || this.responseType === 'text') && typeof result === 'string' && (result.includes('"adPlacements"') || result.includes('"adSlots"') || result.includes('"playerAds"'))) {
+              try {
+                const parsed = Reflect.apply(originalParse, JSON, [result]);
+                prune(parsed);
+                return JSON.stringify(parsed);
+              } catch { return result; }
+            }
+            return result;
+          },
+        });
+      }
+      const dText = Object.getOwnPropertyDescriptor(proto, 'responseText');
+      if (dText?.configurable && typeof dText.get === 'function') {
+        Object.defineProperty(proto, 'responseText', {
+          ...dText,
+          get() {
+            const result = Reflect.apply(dText.get, this, []);
+            if (typeof result !== 'string' || !isPlayerEndpoint(this.responseURL)) return result;
+            if (!result.includes('"adPlacements"') && !result.includes('"adSlots"') && !result.includes('"playerAds"')) return result;
+            try {
+              const parsed = Reflect.apply(originalParse, JSON, [result]);
+              prune(parsed);
+              return JSON.stringify(parsed);
+            } catch { return result; }
+          },
+        });
+      }
+    }
+  } catch {}
+
+  // Defend against hidden iframe bypass (YouTube appending an iframe to steal clean fetch/JSON.parse)
+  try {
+    if (typeof Node !== 'undefined' && Node.prototype) {
+      for (const method of ['appendChild', 'insertBefore']) {
+        const orig = Node.prototype[method];
+        if (typeof orig !== 'function') continue;
+        Node.prototype[method] = function (...args) {
+          const out = Reflect.apply(orig, this, args);
+          try {
+            const node = args[0];
+            if (node && node.tagName === 'IFRAME' && node.contentWindow) {
+              const cw = node.contentWindow;
+              if (cw.JSON && cw.JSON.parse !== JSON.parse) cw.JSON.parse = JSON.parse;
+              if (cw.Response?.prototype && originalJson) {
+                cw.Response.prototype.json = Response.prototype.json;
+                if (originalText) cw.Response.prototype.text = Response.prototype.text;
+              }
+              if (typeof globalThis.fetch === 'function' && cw.fetch !== globalThis.fetch) cw.fetch = globalThis.fetch;
+            }
+          } catch {}
+          return out;
+        };
+      }
+    }
+  } catch {}
+
+  return JSON.parse !== originalParse || (originalJson ? Response.prototype.json !== originalJson : false);
 }
+
+// CSP & Trusted-Types safe main-world executor for Brave Rust authorized scriptlet calls.
+// Runs synchronously via contextBridge.executeInMainWorld without eval or inline <script> tags.
+function runBraveScriptletCalls(calls) {
+  if (!Array.isArray(calls) || !calls.length) return 0;
+  function parseRe(pattern) {
+    if (typeof pattern !== 'string' || !pattern) return null;
+    if (pattern.length >= 2 && pattern[0] === '/') {
+      const last = pattern.lastIndexOf('/');
+      if (last > 0) {
+        try { return new RegExp(pattern.slice(1, last), pattern.slice(last + 1)); } catch { return null; }
+      }
+    }
+    try { return new RegExp(pattern.replace(/[.*+?^$()|[\]\\]/g, '\\$&')); } catch { return null; }
+  }
+  function matches(val, pat) {
+    if (!pat) return true;
+    const s = String(val == null ? '' : val);
+    if (pat.startsWith('!')) return !matches(s, pat.slice(1));
+    const re = parseRe(pat);
+    return re ? re.test(s) : s.includes(pat);
+  }
+  function parseUrlMatch(args) {
+    for (let i = 0; i < args.length; i++) {
+      const a = String(args[i] || '').trim();
+      if (a === 'propsToMatch' && i + 1 < args.length) {
+        const spec = String(args[i + 1] || '').trim();
+        const um = /url:(\S+)/.exec(spec);
+        return um ? um[1] : spec;
+      }
+      if (a.startsWith('url:')) return a.slice(4);
+    }
+    return '';
+  }
+  function prunePath(root, parts, idx) {
+    if (!root || typeof root !== 'object' || idx >= parts.length) return false;
+    const part = parts[idx], isLast = idx === parts.length - 1;
+    if (part === '[]' || part === '[-]' || part === '*') {
+      let changed = false;
+      if (Array.isArray(root)) {
+        if (isLast) return false;
+        for (let i = root.length - 1; i >= 0; i--) {
+          if (part === '[-]' && idx === parts.length - 2) {
+            const item = root[i];
+            if (item && typeof item === 'object' && Object.prototype.hasOwnProperty.call(item, parts[idx + 1])) {
+              root.splice(i, 1);
+              changed = true;
+              continue;
+            }
+          }
+          if (prunePath(root[i], parts, idx + 1)) {
+            if (part === '[-]') root.splice(i, 1);
+            changed = true;
+          }
+        }
+      } else {
+        for (const k of Object.keys(root)) if (prunePath(root[k], parts, idx + 1)) changed = true;
+      }
+      return changed;
+    }
+    if (!Object.prototype.hasOwnProperty.call(root, part)) return false;
+    if (isLast) { try { delete root[part]; return true; } catch { return false; } }
+    return prunePath(root[part], parts, idx + 1);
+  }
+  function pruneObj(obj, rawPaths) {
+    if (!obj || typeof obj !== 'object') return obj;
+    const paths = String(rawPaths || '').trim().split(/\s+/).filter(Boolean);
+    for (const p of paths) {
+      if (p === 'important' || p === 'legacyImportant') continue;
+      const parts = p.split('.').filter(Boolean);
+      if (!parts.length) continue;
+      prunePath(obj, parts, 0);
+      if (Array.isArray(obj) && parts[0] !== '[]' && parts[0] !== '[-]') {
+        for (const item of obj) prunePath(item, parts, 0);
+      }
+    }
+    return obj;
+  }
+  const unq = s => (typeof s === 'string' && s.length >= 2 && s[0] === "'" && s[s.length - 1] === "'") ? s.slice(1, -1) : String(s || '');
+
+  const handlers = {
+    sqSetConstant(chain, rawValue) {
+      if (typeof chain !== 'string' || !chain) return;
+      const parts = chain.split('.').filter(Boolean);
+      if (!parts.length || parts.length > 8) return;
+      const valMap = { undefined: undefined, false: false, true: true, null: null, '': '', emptyStr: '', noopFunc: () => {}, trueFunc: () => true, falseFunc: () => false };
+      const constant = Object.prototype.hasOwnProperty.call(valMap, rawValue) ? valMap[rawValue] : (/^-?\d+$/.test(String(rawValue)) ? Number(rawValue) : undefined);
+      function trap(owner, idx) {
+        if (!owner || (typeof owner !== 'object' && typeof owner !== 'function')) return;
+        const prop = parts[idx];
+        const desc = Object.getOwnPropertyDescriptor(owner, prop);
+        if (desc && !desc.configurable) return;
+        if (idx === parts.length - 1) {
+          try { Object.defineProperty(owner, prop, { configurable: true, enumerable: desc ? desc.enumerable : true, get() { return constant; }, set() {} }); } catch {}
+          return;
+        }
+        let cur = owner[prop];
+        if (cur && typeof cur === 'object') trap(cur, idx + 1);
+        try {
+          Object.defineProperty(owner, prop, {
+            configurable: true,
+            enumerable: desc ? desc.enumerable : true,
+            get() { return cur; },
+            set(v) { cur = v; if (v && typeof v === 'object') trap(v, idx + 1); },
+          });
+        } catch {}
+      }
+      trap(globalThis, 0);
+    },
+    sqJsonPrune(rawPaths) {
+      if (!rawPaths) return;
+      const origParse = JSON.parse;
+      JSON.parse = new Proxy(origParse, {
+        apply(t, thisArg, a) {
+          const r = Reflect.apply(t, thisArg, a);
+          try { return pruneObj(r, rawPaths); } catch { return r; }
+        },
+      });
+    },
+    sqJsonPruneFetch(rawPaths, _needles, a3, a4) {
+      if (!rawPaths || typeof globalThis.fetch !== 'function') return;
+      const urlMatch = parseUrlMatch([a3, a4]);
+      const origFetch = globalThis.fetch;
+      globalThis.fetch = new Proxy(origFetch, {
+        apply(t, thisArg, a) {
+          const reqUrl = typeof a[0] === 'string' ? a[0] : (a[0] && a[0].url) || '';
+          const p = Reflect.apply(t, thisArg, a);
+          if (urlMatch && !matches(reqUrl, urlMatch)) return p;
+          return p.then(resp => {
+            if (!resp || typeof resp !== 'object') return resp;
+            if (urlMatch && !matches(resp.url || reqUrl, urlMatch)) return resp;
+            const origJson = resp.json.bind(resp), origText = resp.text.bind(resp);
+            try {
+              resp.json = () => origJson().then(d => { try { return pruneObj(d, rawPaths); } catch { return d; } });
+              resp.text = () => origText().then(txt => { try { const d = JSON.parse(txt); pruneObj(d, rawPaths); return JSON.stringify(d); } catch { return txt; } });
+            } catch {}
+            return resp;
+          });
+        },
+      });
+    },
+    sqJsonPruneXhr(rawPaths, _needles, a3, a4) {
+      if (!rawPaths || typeof XMLHttpRequest === 'undefined') return;
+      const urlMatch = parseUrlMatch([a3, a4]);
+      const proto = XMLHttpRequest.prototype;
+      const dText = Object.getOwnPropertyDescriptor(proto, 'responseText');
+      if (dText && dText.configurable && typeof dText.get === 'function') {
+        Object.defineProperty(proto, 'responseText', {
+          ...dText,
+          get() {
+            const res = Reflect.apply(dText.get, this, []);
+            if (typeof res !== 'string' || (urlMatch && !matches(this.responseURL || '', urlMatch))) return res;
+            try { const d = JSON.parse(res); pruneObj(d, rawPaths); return JSON.stringify(d); } catch { return res; }
+          },
+        });
+      }
+    },
+    sqTrustedRpfr(pattern, replacement, urlFilter) {
+      if (!pattern || typeof globalThis.fetch !== 'function') return;
+      const rawPat = unq(pattern), rawRep = unq(replacement);
+      const re = rawPat.startsWith('/') ? parseRe(rawPat) : null;
+      const urlSpec = urlFilter ? String(urlFilter).replace(/^url:/, '') : '';
+      const rewrite = txt => typeof txt !== 'string' ? txt : re ? txt.replace(re, rawRep) : (txt.includes(rawPat) ? txt.split(rawPat).join(rawRep) : txt);
+      const origFetch = globalThis.fetch;
+      globalThis.fetch = new Proxy(origFetch, {
+        apply(t, thisArg, a) {
+          const reqUrl = typeof a[0] === 'string' ? a[0] : (a[0] && a[0].url) || '';
+          const p = Reflect.apply(t, thisArg, a);
+          if (urlSpec && !matches(reqUrl, urlSpec)) return p;
+          return p.then(resp => {
+            if (!resp || typeof resp !== 'object') return resp;
+            if (urlSpec && !matches(resp.url || reqUrl, urlSpec)) return resp;
+            const origText = resp.text.bind(resp);
+            try {
+              resp.text = () => origText().then(rewrite);
+              resp.json = () => origText().then(txt => JSON.parse(rewrite(txt)));
+            } catch {}
+            return resp;
+          });
+        },
+      });
+    },
+    sqTrustedRxhr(pattern, replacement, urlFilter) {
+      if (!pattern || typeof XMLHttpRequest === 'undefined') return;
+      const rawPat = unq(pattern), rawRep = unq(replacement);
+      const re = rawPat.startsWith('/') ? parseRe(rawPat) : null;
+      const urlSpec = urlFilter ? String(urlFilter).replace(/^url:/, '') : '';
+      const rewrite = txt => typeof txt !== 'string' ? txt : re ? txt.replace(re, rawRep) : (txt.includes(rawPat) ? txt.split(rawPat).join(rawRep) : txt);
+      const proto = XMLHttpRequest.prototype;
+      const dText = Object.getOwnPropertyDescriptor(proto, 'responseText');
+      if (dText && dText.configurable && typeof dText.get === 'function') {
+        Object.defineProperty(proto, 'responseText', {
+          ...dText,
+          get() {
+            const res = Reflect.apply(dText.get, this, []);
+            if (typeof res !== 'string' || (urlSpec && !matches(this.responseURL || '', urlSpec))) return res;
+            return rewrite(res);
+          },
+        });
+      }
+    },
+    sqNanoStb(needle, delay, boost) {
+      const targetDelay = delay === '*' || !delay ? -1 : parseInt(delay, 10);
+      const factor = Math.max(0.001, Math.min(1, parseFloat(boost) || 0.05));
+      const orig = globalThis.setTimeout;
+      globalThis.setTimeout = new Proxy(orig, {
+        apply(t, thisArg, a) {
+          const ms = Number(a[1]) || 0;
+          if ((targetDelay < 0 || ms === targetDelay) && (!needle || matches(String(a[0]), needle))) {
+            a[1] = Math.max(1, Math.round(ms * factor));
+          }
+          return Reflect.apply(t, thisArg, a);
+        },
+      });
+    },
+    sqPreventDomBypass(_targetMethod, propToSync) {
+      if (!propToSync || typeof Node === 'undefined') return;
+      for (const name of ['appendChild', 'insertBefore']) {
+        const orig = Node.prototype[name];
+        if (typeof orig !== 'function') continue;
+        Node.prototype[name] = new Proxy(orig, {
+          apply(t, thisArg, a) {
+            const out = Reflect.apply(t, thisArg, a);
+            try {
+              const n = a[0];
+              if (n && n.tagName === 'IFRAME' && n.contentWindow) {
+                const cw = n.contentWindow;
+                if (propToSync === 'fetch' && typeof globalThis.fetch === 'function') cw.fetch = globalThis.fetch;
+                else if (propToSync === 'Request' && typeof globalThis.Request === 'function') cw.Request = globalThis.Request;
+              }
+            } catch {}
+            return out;
+          },
+        });
+      }
+    },
+    sqBraveBgPlay() {
+      try {
+        Object.defineProperty(document, 'hidden', { configurable: true, get() { return false; } });
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get() { return 'visible'; } });
+        document.addEventListener('visibilitychange', e => e.stopImmediatePropagation(), true);
+      } catch {}
+    },
+  };
+
+  let applied = 0;
+  for (const c of calls) {
+    if (!c || typeof c.fn !== 'string' || !Object.prototype.hasOwnProperty.call(handlers, c.fn)) continue;
+    try {
+      handlers[c.fn](...(Array.isArray(c.args) ? c.args : []));
+      applied++;
+    } catch {}
+  }
+  return applied;
+}
+
 // Preload is also tested in a Node VM. Sandboxed Electron does not require local modules here.
-if(typeof process!=='undefined'&&process.versions?.electron){
- const {contextBridge,ipcRenderer}=require('electron');
- const hosts=['www.youtube.com','youtube.com','m.youtube.com','music.youtube.com'];
- if(process.isMainFrame&&location.protocol==='https:'&&hosts.includes(location.hostname)&&!location.port){
-  let policy;try{policy=ipcRenderer.sendSync('sq:player-filter-policy');}catch{}
-  let hook=false;
-  if(policy?.enabled){try{hook=contextBridge.executeInMainWorld({func:installPlayerFilter})===true;}catch{}}
-  // Count observable ad episodes, and click only YouTube's own available skip button.
-  // Never speed up, seek, or mute normal media; never count skip as ad-free.
-  let seen=false,episode=0,skipCount=0,lastButton=null,lastClick=0;
-  const publish=()=>ipcRenderer.send('sq:player-filter-status',{hook,episode,skipCount});
-  publish();
-  const inspect=()=>{if(document.visibilityState==='hidden')return;const player=document.querySelector('#movie_player,.html5-video-player');const ad=!!player&&(player.classList.contains('ad-showing')||player.classList.contains('ad-interrupting'));if(ad&&!seen){episode++;publish();}seen=ad;if(!ad){lastButton=null;return;}if(!policy?.enabled)return;const button=player.querySelector('button.ytp-ad-skip-button,button.ytp-ad-skip-button-modern,button.ytp-skip-ad-button');if(!button||button.disabled||button.getAttribute('aria-disabled')==='true'||!button.getClientRects().length||button===lastButton&&Date.now()-lastClick<2000)return;lastButton=button;lastClick=Date.now();button.click();skipCount++;publish();};
-  const timer=setInterval(inspect,500);window.addEventListener('pagehide',()=>clearInterval(timer),{once:true});
- }
+if (typeof process !== 'undefined' && process.versions?.electron) {
+  const { contextBridge, ipcRenderer } = require('electron');
+  const hosts = ['www.youtube.com', 'youtube.com', 'm.youtube.com', 'music.youtube.com'];
+  if (process.isMainFrame && location.protocol === 'https:' && hosts.includes(location.hostname) && !location.port) {
+    let policy;
+    try { policy = ipcRenderer.sendSync('sq:player-filter-policy'); } catch {}
+    let hook = false;
+    let scriptletActive = false;
+    if (policy?.enabled) {
+      try { hook = contextBridge.executeInMainWorld({ func: installPlayerFilter }) === true; } catch {}
+      // Execute locally audited Brave Rust authorized scriptlet calls synchronously at document_start.
+      // Zero eval, zero inline <script> tags, 100% CSP & Trusted-Types compatible.
+      if (Array.isArray(policy.scriptletCalls) && policy.scriptletCalls.length > 0) {
+        try {
+          const ran = contextBridge.executeInMainWorld({ func: runBraveScriptletCalls, args: [policy.scriptletCalls] });
+          scriptletActive = Number.isInteger(ran) && ran > 0;
+        } catch {}
+      }
+    }
+    // Count observable ad episodes, and click only YouTube's own available skip button.
+    // Never speed up, seek, or mute normal media; never count skip as ad-free.
+    let seen = false, episode = 0, skipCount = 0, lastButton = null, lastClick = 0;
+    const publish = () => ipcRenderer.send('sq:player-filter-status', { hook, scriptletActive, episode, skipCount });
+    publish();
+    const inspect = () => {
+      if (document.visibilityState === 'hidden') return;
+      const player = document.querySelector('#movie_player,.html5-video-player');
+      const ad = !!player && (player.classList.contains('ad-showing') || player.classList.contains('ad-interrupting'));
+      if (ad && !seen) {
+        episode++;
+        publish();
+      }
+      seen = ad;
+      if (!ad) {
+        lastButton = null;
+        return;
+      }
+      if (!policy?.enabled) return;
+      const button = player.querySelector('button.ytp-ad-skip-button,button.ytp-ad-skip-button-modern,button.ytp-skip-ad-button');
+      if (!button || button.disabled || button.getAttribute('aria-disabled') === 'true' || !button.getClientRects().length || (button === lastButton && Date.now() - lastClick < 2000)) {
+        return;
+      }
+      lastButton = button;
+      lastClick = Date.now();
+      button.click();
+      skipCount++;
+      publish();
+    };
+    const timer = setInterval(inspect, 500);
+    window.addEventListener('pagehide', () => clearInterval(timer), { once: true });
+  }
 }

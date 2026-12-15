@@ -1,0 +1,63 @@
+[Adblock Plus 2.0]
+! Title: StreamQuiet Bundled Bootstrap Filter List
+! Description: Offline initial core rules for YouTube, YouTube Music, and major ad networks until live upstream lists refresh.
+! Version: 6.0.5-bootstrap
+!
+! === Core Ad & Telemetry Network Rules ===
+||doubleclick.net^
+||googleadservices.com^
+||googlesyndication.com^
+||adservice.google.com^
+||pagead2.googlesyndication.com^
+||tpc.googlesyndication.com^
+||static.doubleclick.net/instream/ad_status.js$script,redirect=doubleclick_instream_ad_status.js
+||googlesyndication.com/pagead/js/adsbygoogle.js$script,redirect=googlesyndication_adsbygoogle.js
+||youtube.com/pagead/
+||youtube.com/youtubei/v1/player/ad_break
+||youtube.com/api/stats/ads?
+||youtube.com/pcs/activeview?
+||youtube.com/ptracking?html5=1&video_id=*&cpn=*&ei=*&ptk=youtube_*&pltype=content
+||youtube.com/youtubei/v1/log_event
+||youtube.com/get_video_info?*adunit$~third-party
+||fcmatch.youtube.com^
+||youtube.com/generate_204?*$image
+||youtube.com^$removeparam=pp
+||youtu.be^$removeparam=si
+||youtu.be^$removeparam=is
+!
+! === Core YouTube & YouTube Music Cosmetic Rules ===
+@@||www.youtube.com^$generichide
+@@||music.youtube.com^$generichide
+youtube.com##ytd-ad-slot-renderer
+youtube.com##ytd-promoted-sparkles-web-renderer
+youtube.com##ytd-promoted-video-renderer
+youtube.com##ytd-display-ad-renderer
+youtube.com##ytd-in-feed-ad-layout-renderer
+youtube.com##ytd-banner-promo-renderer
+youtube.com##ytd-statement-banner-renderer
+youtube.com##ytd-player-legacy-desktop-watch-ads-renderer
+youtube.com##ytd-action-companion-ad-renderer
+youtube.com##ytd-companion-slot-renderer
+youtube.com##ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"]
+youtube.com###contents > ytd-rich-item-renderer:has(> ytd-ad-slot-renderer)
+youtube.com##ytd-rich-item-renderer:has(> #content > ytd-ad-slot-renderer)
+youtube.com###shorts-inner-container > .ytd-shorts:has(> .ytd-reel-video-renderer > ytd-ad-slot-renderer)
+music.youtube.com##ytmusic-ad-slot-renderer
+music.youtube.com##ytmusic-promoted-shelf-renderer
+music.youtube.com##ytmusic-mealbar-promo-renderer
+!
+! === Core YouTube Scriptlets (Standard & uBO Trusted) ===
+m.youtube.com,music.youtube.com,www.youtube.com##+js(set, ytInitialPlayerResponse.playerAds, undefined)
+m.youtube.com,music.youtube.com,www.youtube.com##+js(set, ytInitialPlayerResponse.adPlacements, undefined)
+m.youtube.com,music.youtube.com,www.youtube.com##+js(set, ytInitialPlayerResponse.adSlots, undefined)
+m.youtube.com,music.youtube.com,www.youtube.com##+js(set, playerResponse.adPlacements, undefined)
+m.youtube.com,music.youtube.com,www.youtube.com##+js(json-prune, playerResponse.adPlacements playerResponse.playerAds playerResponse.adSlots adPlacements playerAds adSlots important)
+m.youtube.com,music.youtube.com,www.youtube.com##+js(json-prune-fetch-response, adPlacements adSlots playerAds playerResponse.adPlacements playerResponse.adSlots playerResponse.playerAds [].playerResponse.adPlacements [].playerResponse.adSlots [].playerResponse.playerAds, , propsToMatch, /\/(player|get_watch)(\?|$)/)
+m.youtube.com,music.youtube.com,www.youtube.com##+js(json-prune-fetch-response, endpoint.watchEndpoint.unserializedPrefetchData.playerResponse.playerAds endpoint.watchEndpoint.unserializedPrefetchData.playerResponse.adPlacements endpoint.watchEndpoint.unserializedPrefetchData.playerResponse.adSlots, , propsToMatch, /resolve_url/)
+m.youtube.com,music.youtube.com,www.youtube.com##+js(json-prune-fetch-response, reelWatchSequenceResponse.entries.[-].command.reelWatchEndpoint.adClientParams.isAd entries.[-].command.reelWatchEndpoint.adClientParams.isAd, , propsToMatch, /reel_watch_sequence/)
+m.youtube.com,music.youtube.com,www.youtube.com##+js(json-prune-xhr-response, adPlacements adSlots playerAds playerResponse.adPlacements playerResponse.adSlots [].playerResponse.adPlacements [].playerResponse.adSlots, , propsToMatch, /\/(player|get_watch)(\?|$)/)
+www.youtube.com##+js(nano-stb, [native code], 17000, 0.001)
+www.youtube.com##+js(trusted-prevent-dom-bypass, Node.prototype.appendChild, fetch)
+www.youtube.com##+js(trusted-prevent-dom-bypass, Node.prototype.appendChild, Request)
+www.youtube.com##+js(trusted-rpfr, '"adPlacements"', '"no_ads"', /\/(player|get_watch)(\?|$)/)
+www.youtube.com##+js(trusted-rpfr, '"adSlots"', '"no_ads"', /\/(player|get_watch)(\?|$)/)
