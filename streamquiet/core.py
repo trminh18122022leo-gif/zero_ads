@@ -1,9 +1,13 @@
 """Original StreamQuiet desktop coordinator; no third-party source is embedded."""
 from __future__ import annotations
-import json, os, sqlite3, subprocess, sys, webbrowser, re
+import json, os, sqlite3, subprocess, sys, webbrowser, re, threading
 from pathlib import Path
 from urllib.parse import urlsplit, urlencode, parse_qs, quote
 from datetime import datetime, timezone
+from . import dpapi
+
+_SCHEMA_LOCK = threading.Lock()
+_SCHEMA_READY = set()
 
 PROVIDERS = {
     'flow': {'name':'Flow Desktop','repo':'https://github.com/Flow-Tube/Flow-Desktop','license':'GPL-3.0','version':'v0.1.0-beta4','names':('flow.exe','flow-desktop.exe','Flow.exe','flow','flow-desktop')},
@@ -83,19 +87,26 @@ def executable(path, key):
 class Store:
     def __init__(self, root=None):
         self.root=Path(root or data_dir()); self.root.mkdir(parents=True,exist_ok=True)
-        self.db=sqlite3.connect(self.root/'library.sqlite3',timeout=5.0)
+        db_path=(self.root/'library.sqlite3').resolve()
+        self.db=sqlite3.connect(db_path,timeout=5.0)
         self.db.row_factory=sqlite3.Row
-        self.db.execute('PRAGMA journal_mode=WAL')
-        self.db.execute('PRAGMA synchronous=NORMAL')
         self.db.execute('PRAGMA busy_timeout=5000')
         self.db.execute('PRAGMA secure_delete=ON')
         self.db.execute('PRAGMA foreign_keys=ON')
-        self.db.executescript('''CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS profiles(id INTEGER PRIMARY KEY,name TEXT UNIQUE NOT NULL);
-        CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY,profile INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE, title TEXT NOT NULL, service TEXT NOT NULL,url TEXT NOT NULL, category TEXT NOT NULL,created TEXT NOT NULL,UNIQUE(profile,url,category));
-        CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY,profile INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE, service TEXT NOT NULL,url TEXT NOT NULL,created TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,kind TEXT NOT NULL,message TEXT NOT NULL,created TEXT NOT NULL);''')
-        self.db.execute("INSERT OR IGNORE INTO profiles(name) VALUES('Mặc định')"); self.db.commit()
+        key=str(db_path)
+        has_schema=key in _SCHEMA_READY and bool(self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='profiles'").fetchone())
+        if not has_schema:
+            with _SCHEMA_LOCK:
+                if not self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='profiles'").fetchone():
+                    self.db.execute('PRAGMA journal_mode=WAL')
+                    self.db.execute('PRAGMA synchronous=NORMAL')
+                    self.db.executescript('''CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+                    CREATE TABLE IF NOT EXISTS profiles(id INTEGER PRIMARY KEY,name TEXT UNIQUE NOT NULL);
+                    CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY,profile INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE, title TEXT NOT NULL, service TEXT NOT NULL,url TEXT NOT NULL, category TEXT NOT NULL,created TEXT NOT NULL,UNIQUE(profile,url,category));
+                    CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY,profile INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE, service TEXT NOT NULL,url TEXT NOT NULL,created TEXT NOT NULL);
+                    CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,kind TEXT NOT NULL,message TEXT NOT NULL,created TEXT NOT NULL);''')
+                    self.db.execute("INSERT OR IGNORE INTO profiles(name) VALUES('Mặc định')"); self.db.commit()
+                _SCHEMA_READY.add(key)
     def close(self): self.db.close()
     def get(self,key,default=''):
         r=self.db.execute('SELECT value FROM settings WHERE key=?',(key,)).fetchone(); return r[0] if r else default
@@ -104,9 +115,12 @@ class Store:
     def delete_setting(self,key):
         with self.db: self.db.execute('DELETE FROM settings WHERE key=?',(key,))
     def google_secrets(self):
-        db_api=self.get('google.api_key','').strip()
-        db_cid=self.get('google.oauth_client_id','').strip()
-        db_csec=self.get('google.oauth_client_secret','').strip()
+        raw_api=self.get('google.api_key','').strip()
+        raw_cid=self.get('google.oauth_client_id','').strip()
+        raw_csec=self.get('google.oauth_client_secret','').strip()
+        db_api=dpapi.unprotect(raw_api).strip()
+        db_cid=dpapi.unprotect(raw_cid).strip()
+        db_csec=dpapi.unprotect(raw_csec).strip()
         env_api=os.getenv('SQ_YOUTUBE_API_KEY','').strip()
         env_cid=os.getenv('SQ_GOOGLE_CLIENT_ID','').strip()
         env_csec=os.getenv('SQ_GOOGLE_CLIENT_SECRET','').strip()
@@ -117,11 +131,14 @@ class Store:
             'oauth_client_id_source': 'db' if db_cid else ('env' if env_cid else 'none'),
             'oauth_client_secret': db_csec or env_csec,
             'oauth_client_secret_source': 'db' if db_csec else ('env' if env_csec else 'none'),
+            'dpapi_protected': any(x.startswith(dpapi.PREFIX) for x in (raw_api, raw_cid, raw_csec)),
         }
     def google_config(self):
         sec=self.google_secrets()
         return {
             'dbPath': str(self.root/'library.sqlite3'),
+            'dpapiAvailable': dpapi.available(),
+            'dpapiProtected': sec['dpapi_protected'],
             'youtubeApiKeyConfigured': bool(sec['youtube_api_key']),
             'youtubeApiKeySource': sec['youtube_api_key_source'],
             'youtubeApiKeyMasked': mask_secret(sec['youtube_api_key']),
@@ -141,10 +158,10 @@ class Store:
         changed=False
         for k,v in updates:
             if v is None: continue
-            if v: self.set(k,v)
+            if v: self.set(k,dpapi.protect(v))
             else: self.delete_setting(k)
             changed=True
-        if changed: self.log('google_config','Cập nhật cấu hình Google API/OAuth cục bộ (đã ẩn key)')
+        if changed: self.log('google_config','Cập nhật cấu hình Google API/OAuth cục bộ ('+('DPAPI' if dpapi.available() else 'ẩn key')+')')
         return self.google_config()
     def profiles(self): return list(self.db.execute('SELECT * FROM profiles ORDER BY id'))
     def add_profile(self,name):

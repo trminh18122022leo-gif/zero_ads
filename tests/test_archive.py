@@ -58,4 +58,23 @@ class ArchiveTests(unittest.TestCase):
     def test_range_parser(self):
         self.assertEqual(byte_range('bytes=-4',10),(6,9,True));self.assertEqual(byte_range('bytes=5-',10),(5,9,True))
         with self.assertRaises(ValueError):byte_range('bytes=0-1,4-5',10)
+    def test_archive_crud_and_orphan_cleanup(self):
+        up=self.upload(filename='song.wav',title='Old Title',source='https://youtu.be/abcdefghijk')
+        item_id=up['item']['id']
+        upd=self.api('archive_update',id=item_id,title='Renamed Track',source='https://soundcloud.com/artist/renamed')
+        self.assertEqual(upd['item']['title'],'Renamed Track')
+        self.assertEqual(upd['item']['source'],'https://soundcloud.com/artist/renamed')
+        hit=self.api('archive_lookup',url='https://soundcloud.com/artist/renamed')
+        self.assertEqual(hit['item']['id'],item_id)
+        dl=self.api('archive_delete',id=item_id)
+        self.assertTrue(dl['deleted']);self.assertTrue(dl['orphan_cleaned']);self.assertTrue(dl['removed_file'])
+        self.assertEqual(self.api('archive_stats')['objects'],0)
+    def test_static_asset_etag_304(self):
+        req=urllib.request.Request(self.s.origin+'/style.css')
+        with urllib.request.urlopen(req,timeout=3) as r:
+            etag=r.headers.get('ETag');self.assertTrue(etag)
+        req2=urllib.request.Request(self.s.origin+'/style.css',headers={'If-None-Match':etag})
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            urllib.request.urlopen(req2,timeout=3)
+        self.assertEqual(ctx.exception.code,304)
 if __name__=='__main__':unittest.main()

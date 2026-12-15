@@ -1,5 +1,5 @@
 'use strict';
-const {app,BrowserWindow,WebContentsView,ipcMain,shell,session,dialog,Menu,protocol}=require('electron');
+const {app,BrowserWindow,WebContentsView,ipcMain,shell,session,dialog,Menu,protocol,Tray,globalShortcut}=require('electron');
 try{protocol?.registerSchemesAsPrivileged?.([{scheme:'sq-res',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true,bypassCSP:true}}]);}catch{}
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
@@ -47,7 +47,54 @@ async function filterHelp(){const service=M.group(active);if(!service||filterDia
 function saveAds(){try{fs.writeFileSync(settingsPath,JSON.stringify({enabled:ads.snapshot().enabled,modes:ads.snapshot().modes,plans}),{mode:0o600});}catch{win?.webContents.send('sq:error','Không lưu được cấu hình bộ lọc.');}}
 const root=path.resolve(__dirname,'..'), toolbar=path.join(__dirname,'toolbar.html');
 let chromeTheme=null;
-let win,active='hub',hubURL=null,backend,views=new Map(),closing=false,fullscreen=false;
+let win,tray=null,active='hub',hubURL=null,backend,views=new Map(),closing=false,fullscreen=false;
+function dispatchMediaKey(action){
+  if(closing)return;
+  if(nativeOnline.running()){
+    if(action==='toggle')nativeOnline.control('toggle');
+    return;
+  }
+  const wc=views.get(active)?.webContents;
+  if(!wc||wc.isDestroyed())return;
+  const code=action==='toggle'
+    ?"(()=>{const m=document.querySelector('video,audio');if(m){if(m.paused)m.play().catch(()=>{});else m.pause();return;}const b=document.querySelector('.ytp-play-button,tp-yt-paper-icon-button#play-pause-button,.playControl,.btn_play');b?.click();})()"
+    :action==='next'
+      ?"(()=>{const b=document.querySelector('.ytp-next-button,tp-yt-paper-icon-button.next-button,.skipControl__next,#next');b?.click();})()"
+      :"(()=>{const b=document.querySelector('.ytp-prev-button,tp-yt-paper-icon-button.previous-button,.skipControl__previous');b?.click();})()";
+  try{void wc.executeJavaScriptInIsolatedWorld?.(1018,[{code}]);}catch{}
+}
+function setupMediaKeysAndTray(){
+  try{
+    globalShortcut?.register?.('MediaPlayPause',()=>dispatchMediaKey('toggle'));
+    globalShortcut?.register?.('MediaNextTrack',()=>dispatchMediaKey('next'));
+    globalShortcut?.register?.('MediaPreviousTrack',()=>dispatchMediaKey('prev'));
+  }catch{}
+  try{
+    const iconPath=path.join(root,'assets','icon.ico');
+    if(!Tray||!fs.existsSync(iconPath))return;
+    tray=new Tray(iconPath);
+    tray.setToolTip('StreamQuiet 6.0');
+    const toggleShow=()=>{if(!win||win.isDestroyed())return;if(win.isVisible()&&!win.isMinimized()){win.hide();}else{win.show();win.restore();win.focus();}};
+    tray.on('click',toggleShow);
+    tray.setContextMenu(Menu.buildFromTemplate([
+      {label:'Hiện / Ẩn StreamQuiet',click:toggleShow},
+      {label:'Phát / Tạm dừng',click:()=>dispatchMediaKey('toggle')},
+      {label:'Bài tiếp theo',click:()=>dispatchMediaKey('next')},
+      {type:'separator'},
+      {label:'Trang chủ (Hub)',click:()=>{win?.show();showHubPage('home');}},
+      {label:'YouTube',click:()=>{win?.show();show('youtube');}},
+      {label:'YouTube Music',click:()=>{win?.show();show('music');}},
+      {label:'SoundCloud',click:()=>{win?.show();show('soundcloud');}},
+      {label:'NhacCuaTui',click:()=>{win?.show();show('nhaccuatui');}},
+      {type:'separator'},
+      {label:'Thoát StreamQuiet',click:()=>app.quit()},
+    ]));
+  }catch{}
+}
+function cleanupDesktopShell(){
+  try{globalShortcut?.unregisterAll?.();}catch{}
+  try{if(tray&&!tray.isDestroyed?.())tray.destroy();tray=null;}catch{}
+}
 // Standalone runtime. Preserve the old profile on disk, never launch Brave or import its cookies.
 function loadRuntime(){try{fs.writeFileSync(path.join(app.getPath('userData'),'online-runtime.json'),JSON.stringify({mode:'embedded',pending:false}),{mode:0o600});}catch{}}
 function notice(msg){if(!win||win.isDestroyed())return;win.webContents.send('sq:error',msg);views.get('hub')?.webContents.send('sq:hub-notice',msg);}
@@ -168,6 +215,6 @@ function warmProviders(){
     }catch{}
   }
 }
-if(locked)app.whenReady().then(()=>{loadRuntime();loadAds();loadAmbient();loadSponsor();warmProviders();void filterEngine.start().catch(()=>{});win=new BrowserWindow({width:1440,height:900,minWidth:720,minHeight:520,backgroundColor:'#efecf2',title:'StreamQuiet',webPreferences:{...prefs,preload:path.join(__dirname,'preload.cjs')}});win.webContents.on('will-navigate',e=>e.preventDefault());win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.on('resize',fit);win.on('minimize',()=>{ambientSuspended=true;refreshAmbient();});win.on('restore',()=>{ambientSuspended=false;refreshAmbient();});win.on('hide',()=>{ambientSuspended=true;refreshAmbient();});win.on('show',()=>{ambientSuspended=false;refreshAmbient();});win.on('leave-full-screen',()=>{fullscreen=false;fit();});win.on('closed',()=>{closing=true;filterEngine?.close();nativeOnline.stop();clearTimeout(pendingStatus);clearTimeout(retryTimer);clearTimeout(startTimer);wcById.clear();for(const v of views.values())if(!v.webContents.isDestroyed())v.webContents.close();views.clear();backend?.kill();});win.webContents.setZoomFactor(ZOOM);win.webContents.once('did-finish-load',()=>{win.webContents.setZoomFactor(ZOOM);startHub();send();});void win.loadFile(toolbar);});
+if(locked)app.whenReady().then(()=>{loadRuntime();loadAds();loadAmbient();loadSponsor();warmProviders();void filterEngine.start().catch(()=>{});win=new BrowserWindow({width:1440,height:900,minWidth:720,minHeight:520,backgroundColor:'#efecf2',title:'StreamQuiet',webPreferences:{...prefs,preload:path.join(__dirname,'preload.cjs')}});setupMediaKeysAndTray();win.webContents.on('will-navigate',e=>e.preventDefault());win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.on('resize',fit);win.on('minimize',()=>{ambientSuspended=true;refreshAmbient();});win.on('restore',()=>{ambientSuspended=false;refreshAmbient();});win.on('hide',()=>{ambientSuspended=true;refreshAmbient();});win.on('show',()=>{ambientSuspended=false;refreshAmbient();});win.on('leave-full-screen',()=>{fullscreen=false;fit();});win.on('closed',()=>{closing=true;cleanupDesktopShell();filterEngine?.close();nativeOnline.stop();clearTimeout(pendingStatus);clearTimeout(retryTimer);clearTimeout(startTimer);wcById.clear();for(const v of views.values())if(!v.webContents.isDestroyed())v.webContents.close();views.clear();backend?.kill();});win.webContents.setZoomFactor(ZOOM);win.webContents.once('did-finish-load',()=>{win.webContents.setZoomFactor(ZOOM);startHub();send();});void win.loadFile(toolbar);});
 app.on('second-instance',()=>{if(win&&!win.isDestroyed()){if(win.isMinimized())win.restore();win.focus();}});
-app.on('window-all-closed',()=>app.quit());app.on('before-quit',()=>{closing=true;filterEngine?.close();nativeOnline.stop();clearTimeout(retryTimer);clearTimeout(startTimer);backend?.kill();});
+app.on('window-all-closed',()=>app.quit());app.on('before-quit',()=>{closing=true;cleanupDesktopShell();filterEngine?.close();nativeOnline.stop();clearTimeout(retryTimer);clearTimeout(startTimer);backend?.kill();});

@@ -105,17 +105,19 @@ def put(store,p,stream,n,filename,title,source,rights):
     source=canonical(source) if source else ''
     with LOCK:
         st=stats(store,p);volume,root=storage.choose(store,n)
-        fd,tmp=tempfile.mkstemp(prefix='upload-',suffix='.part',dir=root);h=hashlib.sha256()
-        try:
-            with os.fdopen(fd,'wb') as out:
-                remaining=n;first=True
-                while remaining:
-                    part=stream.read(min(CHUNK,remaining))
-                    if not part:raise ValueError('Upload chưa hoàn tất.')
-                    if first and not check_header(mime,part):raise ValueError('Nội dung không khớp định dạng media.')
-                    first=False;remaining-=len(part);h.update(part);out.write(part)
-                out.flush();os.fsync(out.fileno())
-            digest=h.hexdigest()
+    fd,tmp=tempfile.mkstemp(prefix='upload-',suffix='.part',dir=root);h=hashlib.sha256()
+    try:
+        with os.fdopen(fd,'wb') as out:
+            remaining=n;first=True
+            while remaining:
+                part=stream.read(min(CHUNK,remaining))
+                if not part:raise ValueError('Upload chưa hoàn tất.')
+                if first and not check_header(mime,part):raise ValueError('Nội dung không khớp định dạng media.')
+                first=False;remaining-=len(part);h.update(part);out.write(part)
+            out.flush();os.fsync(out.fileno())
+        digest=h.hexdigest()
+        with LOCK:
+            st=stats(store,p)
             if source:
                 alias=store.db.execute('SELECT i.digest FROM archive_aliases a JOIN archive_items i ON i.id=a.item WHERE a.profile=? AND a.source=?',(p,source)).fetchone()
                 if alias and alias[0]!=digest:raise ValueError('Link đã gắn với media khác trong hồ sơ.')
@@ -140,8 +142,8 @@ def put(store,p,stream,n,filename,title,source,rights):
                 item=store.db.execute('SELECT id FROM archive_items WHERE profile=? AND digest=?',(p,digest)).fetchone()[0]
                 if source:store.db.execute('INSERT OR IGNORE INTO archive_aliases VALUES(?,?,?)',(p,source,item))
             return {'item':row(store,p,item),'duplicate':old is not None}
-        finally:
-            Path(tmp).unlink(missing_ok=True)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
 
 def byte_range(header,n):
     if not header:return (0,n-1,False)
@@ -191,3 +193,42 @@ def relocate(store,p,item,volume):
         try:src.unlink()
         except OSError:retained=True
         return {'moved':True,'retained_old':retained,'volume':volume}
+
+def update_item(store,p,item_id,title=None,source=None):
+    with LOCK:
+        cur=row(store,p,int(item_id))
+        new_title=cur['title'] if title is None else str(title).strip()
+        if not 1<=len(new_title)<=300:raise ValueError('Tiêu đề dài 1–300 ký tự.')
+        new_source=cur['source'] if source is None else (canonical(source) if str(source).strip() else '')
+        if new_source:
+            clash=store.db.execute('SELECT item FROM archive_aliases WHERE profile=? AND source=?',(p,new_source)).fetchone()
+            if clash and clash[0]!=cur['id']:raise ValueError('Link đã gắn với media khác trong hồ sơ.')
+        with store.db:
+            store.db.execute('UPDATE archive_items SET title=?,source=? WHERE profile=? AND id=?',(new_title,new_source,p,cur['id']))
+            if source is not None:
+                store.db.execute('DELETE FROM archive_aliases WHERE profile=? AND item=?',(p,cur['id']))
+                if new_source:store.db.execute('INSERT OR IGNORE INTO archive_aliases VALUES(?,?,?)',(p,new_source,cur['id']))
+        return {'item':row(store,p,cur['id'])}
+
+def delete_item(store,p,item_id):
+    with LOCK:
+        cur=row(store,p,int(item_id));digest=cur['digest'];volume=cur['volume']
+        with store.db:
+            store.db.execute('DELETE FROM archive_aliases WHERE profile=? AND item=?',(p,cur['id']))
+            store.db.execute('DELETE FROM archive_items WHERE profile=? AND id=?',(p,cur['id']))
+            if store.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='playback_progress'").fetchone():
+                store.db.execute('DELETE FROM playback_progress WHERE profile=? AND digest=?',(p,digest))
+            refs=store.db.execute('SELECT COUNT(*) FROM archive_items WHERE digest=?',(digest,)).fetchone()[0]
+            orphan=refs==0
+            if orphan:
+                store.db.execute('DELETE FROM storage_locations WHERE digest=?',(digest,))
+                store.db.execute('DELETE FROM archive_objects WHERE digest=?',(digest,))
+                if store.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='archive_loudness'").fetchone():
+                    store.db.execute('DELETE FROM archive_loudness WHERE digest=?',(digest,))
+        removed_file=False
+        if orphan:
+            try:
+                f=storage.path_for(store,volume,digest)
+                if f.is_file():f.unlink();removed_file=True
+            except OSError:pass
+        return {'deleted':True,'orphan_cleaned':orphan,'removed_file':removed_file}

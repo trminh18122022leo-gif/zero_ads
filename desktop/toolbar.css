@@ -70,3 +70,67 @@ header,body.light header{background:linear-gradient(165deg,var(--sq-glass-reflec
 
 /* Requested advanced engine is unavailable: never present fallback as ready. */
 #ad-toggle[data-degraded="true"]{outline:2px solid #b98538;outline-offset:2px}
+
+
+/* ============================================================================
+   STREAMQUIET 6.0 — ELECTRON SHELL GLASSY SIDEBAR V10 & APPLE LIQUID GLASS
+   Matches the Hub's floating capsule glass material, pure-white elastic orb,
+   magnetic hover, and floating Liquid Glass tooltips.
+   ============================================================================ */
+.rail{
+  background:linear-gradient(172deg,rgba(104,132,188,.38) 0%,rgba(36,41,62,.86) 44%,rgba(16,18,28,.95) 100%);
+  border:1px solid rgba(255,255,255,.28);
+  border-radius:36px;
+  box-shadow:
+    inset 0 1px 1px rgba(255,255,255,.46),
+    inset 0 -14px 24px rgba(6,8,16,.42),
+    0 18px 40px rgba(10,12,26,.34),
+    0 4px 12px rgba(10,12,26,.20);
+  backdrop-filter:blur(26px) saturate(165%);
+  -webkit-backdrop-filter:blur(26px) saturate(165%);
+}
+body.light .rail{
+  background:linear-gradient(172deg,rgba(128,154,208,.56) 0%,rgba(52,62,88,.86) 44%,rgba(24,27,40,.94) 100%);
+}
+.rail nav button{
+  --sq-mag-x:0px;--sq-mag-y:0px;
+  color:rgba(234,238,250,.88);
+}
+.rail nav button[aria-selected=true]{
+  color:#171923!important;
+}
+.rail nav button svg,
+.rail nav.sq-fluid-ready button[aria-selected=true] svg{
+  transform:translate3d(var(--sq-mag-x),calc(var(--sq-mag-y) + var(--sq-depth) * -2px),0) scale(calc(1 + var(--sq-depth) * .13))!important;
+}
+.rail nav .sq-fluid-marker{
+  border-radius:50%;
+  background:#ffffff;
+  border:0;
+  box-shadow:inset 0 1px 1px #ffffff,0 6px 18px rgba(8,10,24,.36),0 0 0 1px rgba(255,255,255,.85);
+  will-change:transform;
+}
+.rail nav .sq-liquid-bridge{display:none}
+.controls form{
+  transition:box-shadow 220ms cubic-bezier(.22,1,.36,1),transform 220ms cubic-bezier(.22,1,.36,1);
+}
+.controls form:focus-within{
+  transform:scale(1.01);
+  box-shadow:0 0 0 2px var(--accent),0 8px 24px rgba(90,66,170,.16);
+}
+.sq-glass-tooltip{
+  position:fixed;z-index:999;pointer-events:none;
+  padding:7px 12px;border-radius:12px;
+  font:600 12px/1.2 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;
+  color:#f8f9fd;white-space:nowrap;
+  background:rgba(24,27,40,.90);
+  border:1px solid rgba(255,255,255,.24);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 10px 26px rgba(8,10,22,.36);
+  backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);
+  opacity:0;transform:translate3d(-6px,-50%,0) scale(.92);
+  transition:opacity 170ms cubic-bezier(.22,1,.36,1),transform 210ms cubic-bezier(.2,.95,.25,1.16);
+}
+.sq-glass-tooltip.visible{opacity:1;transform:translate3d(0,-50%,0) scale(1)}
+@media(prefers-reduced-motion:reduce){
+  .sq-glass-tooltip,.controls form{transition:none!important;transform:none!important}
+}

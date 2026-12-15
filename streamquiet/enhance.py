@@ -5,11 +5,29 @@ from . import archive
 from .core import utc
 
 def init(store):
-    store.db.execute('''CREATE TABLE IF NOT EXISTS playback_progress(
+    store.db.executescript('''CREATE TABLE IF NOT EXISTS playback_progress(
         profile INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
         digest TEXT NOT NULL, position REAL NOT NULL, duration REAL NOT NULL,
-        updated TEXT NOT NULL, PRIMARY KEY(profile,digest))''')
+        updated TEXT NOT NULL, PRIMARY KEY(profile,digest));
+    CREATE TABLE IF NOT EXISTS archive_loudness(
+        digest TEXT PRIMARY KEY, integrated_lufs REAL NOT NULL, true_peak_dbtp REAL NOT NULL,
+        gain_db REAL NOT NULL, target_lufs REAL NOT NULL, limited INTEGER NOT NULL, updated TEXT NOT NULL);''')
     store.db.commit()
+
+def loudness(store, digest, measurement=None):
+    init(store)
+    if measurement is not None:
+        with store.db:
+            store.db.execute('''INSERT INTO archive_loudness VALUES(?,?,?,?,?,?,?)
+                ON CONFLICT(digest) DO UPDATE SET integrated_lufs=excluded.integrated_lufs,
+                true_peak_dbtp=excluded.true_peak_dbtp,gain_db=excluded.gain_db,
+                target_lufs=excluded.target_lufs,limited=excluded.limited,updated=excluded.updated''',
+                (digest,float(measurement['integrated_lufs']),float(measurement['true_peak_dbtp']),
+                 float(measurement['gain_db']),float(measurement.get('target_lufs',-16)),
+                 1 if measurement.get('limited') else 0,utc()))
+    r=store.db.execute('SELECT integrated_lufs,true_peak_dbtp,gain_db,target_lufs,limited FROM archive_loudness WHERE digest=?',(digest,)).fetchone()
+    if not r: return None
+    return {'integrated_lufs':r['integrated_lufs'],'true_peak_dbtp':r['true_peak_dbtp'],'gain_db':r['gain_db'],'target_lufs':r['target_lufs'],'limited':bool(r['limited']),'cached':True}
 
 def progress(store, p, item_id, position=None, duration=None):
     item=archive.row(store,p,int(item_id));init(store)

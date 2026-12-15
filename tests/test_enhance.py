@@ -39,3 +39,10 @@ class EnhanceTests(unittest.TestCase):
         self.store.set('watchlist.'+str(self.p),','.join(f'{i:011}' for i in range(50)));d={'format':'streamquiet.transfer.v1','watchlist':'abcdefghijk','items':[]}
         with self.assertRaises(ValueError):self.call('transfer_import',transfer=d)
         self.assertEqual(len(self.store.get('watchlist.'+str(self.p)).split(',')),50)
+    def test_loudness_cache_persists(self):
+        from streamquiet import enhance
+        self.assertIsNone(enhance.loudness(self.store,self.item['digest']))
+        saved=enhance.loudness(self.store,self.item['digest'],{'integrated_lufs':-14.2,'true_peak_dbtp':-1.0,'gain_db':-1.8,'target_lufs':-16,'limited':False})
+        self.assertTrue(saved['cached']);self.assertAlmostEqual(saved['gain_db'],-1.8)
+        again=enhance.loudness(self.store,self.item['digest'])
+        self.assertEqual(again['gain_db'],-1.8)

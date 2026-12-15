@@ -16,6 +16,10 @@ class CoreTests(unittest.TestCase):
         cfg=self.store.set_google_config(api_key='AIzaSyDemoKey1234567890',client_id='1234567890-abc.apps.googleusercontent.com',client_secret='GOCSPX-SecretValue1234')
         self.assertTrue(cfg['youtubeApiKeyConfigured']);self.assertEqual(cfg['youtubeApiKeySource'],'db')
         self.assertNotIn('DemoKey123456',cfg['youtubeApiKeyMasked']);self.assertNotIn('SecretValue',cfg['oauthClientSecretMasked'])
+        if os.name=='nt' and cfg['dpapiAvailable']:
+            self.assertTrue(cfg['dpapiProtected'])
+            self.assertNotIn('AIzaSyDemoKey1234567890',self.store.get('google.api_key'))
+            self.assertEqual(self.store.google_secrets()['youtube_api_key'],'AIzaSyDemoKey1234567890')
         cleared=self.store.set_google_config(api_key='',client_id='',client_secret='')
         self.assertFalse(cleared['youtubeApiKeyConfigured']);self.assertFalse(cleared['oauthClientIdConfigured'])
     def test_spotify(self):self.assertEqual(normalize_url('https://open.spotify.com/track/a')[0],'spotify')

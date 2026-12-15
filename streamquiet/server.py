@@ -1,15 +1,27 @@
 """Loopback-only StreamQuiet UI; official embeds, local files and external engines."""
 from __future__ import annotations
-import argparse, json, secrets, os, sys, subprocess, shutil, tempfile, webbrowser, sqlite3
+import argparse, hashlib, json, secrets, os, sys, subprocess, shutil, tempfile, webbrowser, sqlite3
 from pathlib import Path
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlsplit, parse_qs
 from .core import Store, Coordinator, PROVIDERS, search_url, normalize_url, data_dir
 from .live import Live, ProviderError, watch_ids
-from . import archive, ingest, enhance, catalog, native
+from . import archive, ingest, enhance, catalog, native, storage
 
 WEB=Path(__file__).resolve().parent/'web'
 MAX_BODY=5*1024*1024
+_STATIC_CACHE={}
+
+def _static_asset(filename):
+    p=WEB/filename
+    st=p.stat()
+    key=(filename,st.st_mtime_ns,st.st_size)
+    cached=_STATIC_CACHE.get(filename)
+    if cached and cached[0]==key: return cached[1], cached[2]
+    data=p.read_bytes()
+    etag='"'+hashlib.sha256(data).hexdigest()[:16]+'"'
+    _STATIC_CACHE[filename]=(key,data,etag)
+    return data, etag
 
 def dispatch(store, action, d):
     c=Coordinator(store)
@@ -43,7 +55,13 @@ def dispatch(store, action, d):
     if action=='native_capabilities': return native.capabilities()
     if action=='native_play': return native.play(store,p,d['id'])
     if action=='native_stop': return native.stop(p)
-    if action=='native_measure': return native.measure(store,p,d['id'])
+    if action=='native_measure':
+        item=archive.row(store,p,int(d['id']))
+        cached=enhance.loudness(store,item['digest'])
+        if cached and not d.get('force'): return cached
+        measured=native.measure(store,p,d['id'])
+        enhance.loudness(store,item['digest'],measured)
+        return {**measured,'cached':False}
     if action=='recommendations': return {'items':enhance.recommendations(store,p)}
     if action=='progress_get': return enhance.progress(store,p,d['id'])
     if action=='progress_set': return enhance.progress(store,p,d['id'],d['position'],d['duration'])
@@ -52,7 +70,11 @@ def dispatch(store, action, d):
     if action=='archive_list': return archive.list_items(store,p,d.get('query',''),d.get('offset',0))
     if action=='archive_stats': return archive.stats(store,p)
     if action=='archive_add_volume': return archive.add_volume(store,p,d['path'])
+    if action=='archive_reattach':
+        archive.init(store);storage.reattach(store,d['volume'],d['path']);return {'volumes':storage.volumes(store)}
     if action=='archive_move': return archive.relocate(store,p,int(d['id']),d['volume'])
+    if action=='archive_update': return archive.update_item(store,p,int(d['id']),d.get('title'),d.get('source'))
+    if action=='archive_delete': return archive.delete_item(store,p,int(d['id']))
     if action=='archive_lookup': return archive.lookup(store,p,d['url'])
     if action=='archive_import_link':
         service,url,source=ingest.reference(d['url'])
@@ -113,7 +135,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200,raw.encode(),'text/html; charset=utf-8')
         files={'/fluid-motion.js':('fluid-motion.js','text/javascript; charset=utf-8'),'/media-tools.js':('media-tools.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8')}
         if path in files:
-            f,typ=files[path];return self.reply(200,(WEB/f).read_bytes(),typ)
+            f,typ=files[path];data,etag=_static_asset(f)
+            if self.headers.get('If-None-Match')==etag:
+                self.send_response(304);self.send_header('ETag',etag);self.send_header('Cache-Control','private, max-age=0, must-revalidate');self.end_headers();return
+            self.send_response(200);self.send_header('Content-Type',typ);self.send_header('Content-Length',str(len(data)));self.send_header('ETag',etag);self.send_header('Cache-Control','private, max-age=0, must-revalidate');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer');self.end_headers();self.wfile.write(data);return
         self.reply(404,{'error':'Not found'})
     def do_POST(self):
         if not self.host_ok() or self.headers.get('Origin')!=self.server.origin or not secrets.compare_digest(self.headers.get('X-StreamQuiet-Token',''),self.server.token):
