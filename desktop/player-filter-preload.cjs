@@ -222,59 +222,97 @@ function installPlayerFilter() {
     }
   } catch {}
 
-  // Brave MPL-2.0 derived YouTube SABR backoff elimination (eliminates 4-7s pre-roll ad-slot spinner).
-  // Rewrites protobuf field 4 (backoffTimeMs) in small (<1200B) SABR control packets and resets once per videoId.
+  // Brave MPL-2.0 derived YouTube SABR backoff elimination (exact UMP Part 35 decoder).
+  // ONLY rewrites pure pre-roll ad-backoff UMP packets BEFORE video has buffered/started;
+  // NEVER interrupts or reloads a video that already has buffered frames or currentTime > 0.
   try {
     if (!globalThis.__sqSabrFixInstalled && typeof globalThis.fetch === 'function' && typeof ReadableStream === 'function') {
       globalThis.__sqSabrFixInstalled = true;
-      const reloadCounts = new Map();
-      const lastResetAt = new Map();
+      const reloadedVids = new Set();
       const origSabrFetch = globalThis.fetch;
       const isPremium = () => {
         try { return !!document.querySelector('#logo-icon [aria-label*="Premium"], ytd-topbar-logo-renderer[is-premium], ytmusic-logo[is-premium]'); } catch { return false; }
       };
-      const rewriteBackoff = buf => {
-        let found = false;
-        for (let i = 0; i < buf.length - 2; i++) {
-          if (buf[i] !== 0x20) continue;
-          let val = 0, shift = 0, j = i + 1;
-          while (j < buf.length && j - (i + 1) < 4) {
-            const b = buf[j];
-            val |= (b & 0x7f) << shift;
-            j++;
-            if ((b & 0x80) === 0) break;
-            shift += 7;
+      const hasPlaybackStarted = () => {
+        try {
+          const v = document.querySelector('video');
+          if (!v) return false;
+          if (v.currentTime > 0 || v.readyState >= 2) return true;
+          return v.buffered && v.buffered.length > 0 && v.buffered.end(0) > 0;
+        } catch {
+          return false;
+        }
+      };
+      const readUmpVarint = (buf, pos) => {
+        if (pos >= buf.length) return null;
+        const b0 = buf[pos];
+        if (b0 < 0x80) return { val: b0, next: pos + 1 };
+        if (b0 < 0xc0 && pos + 1 < buf.length) return { val: (b0 & 0x3f) + (buf[pos + 1] << 6), next: pos + 2 };
+        if (b0 < 0xe0 && pos + 2 < buf.length) return { val: (b0 & 0x1f) + (buf[pos + 1] << 5) + (buf[pos + 2] << 13), next: pos + 3 };
+        if (b0 < 0xf0 && pos + 3 < buf.length) return { val: (b0 & 0x0f) + (buf[pos + 1] << 4) + (buf[pos + 2] << 12) + (buf[pos + 3] << 20), next: pos + 4 };
+        if (pos + 4 < buf.length) {
+          const v = (buf[pos + 1] | (buf[pos + 2] << 8) | (buf[pos + 3] << 16) | (buf[pos + 4] << 24)) >>> 0;
+          return { val: v, next: pos + 5 };
+        }
+        return null;
+      };
+      // Strictly parse UMP framing and rewrite field 4 (0x20 backoffTimeMs) ONLY inside
+      // a pure ad-backoff Part 35 (NEXT_REQUEST_POLICY, size <= 24, no media/steady-state parts).
+      const rewriteAdBackoffUmp = buf => {
+        if (hasPlaybackStarted()) return false;
+        let pos = 0;
+        const policySlices = [];
+        while (pos < buf.length) {
+          const t = readUmpVarint(buf, pos); if (!t) break;
+          const s = readUmpVarint(buf, t.next); if (!s) break;
+          const start = s.next, end = Math.min(buf.length, start + s.val);
+          // Steady-state playing packets contain Part 20/21 (media), 47/52/53/58 (stream protection / playback state)
+          if (t.val === 20 || t.val === 21 || t.val === 47 || t.val === 52 || t.val === 53 || t.val === 58) {
+            return false;
           }
-          const len = j - (i + 1);
-          if (len >= 2 && len <= 4 && (buf[j - 1] & 0x80) === 0 && val > 500 && val < 100000) {
-            buf[i + 1] = 0x80 | 50;
-            for (let k = i + 2; k < j - 1; k++) buf[k] = 0x80;
-            buf[j - 1] = 0x00;
-            found = true;
-            i = j - 1;
+          if (t.val === 35 && s.val > 0 && s.val <= 24) {
+            policySlices.push([start, end]);
+          }
+          pos = end;
+        }
+        let found = false;
+        for (const [start, end] of policySlices) {
+          for (let i = start; i < end - 2; i++) {
+            if (buf[i] !== 0x20) continue;
+            let val = 0, shift = 0, j = i + 1;
+            while (j < end && j - (i + 1) < 4) {
+              const b = buf[j];
+              val |= (b & 0x7f) << shift;
+              j++;
+              if ((b & 0x80) === 0) break;
+              shift += 7;
+            }
+            const len = j - (i + 1);
+            if (len >= 2 && len <= 4 && (buf[j - 1] & 0x80) === 0 && val > 500 && val < 100000) {
+              buf[i + 1] = 0x80 | 50;
+              for (let k = i + 2; k < j - 1; k++) buf[k] = 0x80;
+              buf[j - 1] = 0x00;
+              found = true;
+              i = j - 1;
+            }
           }
         }
         return found;
       };
       const triggerSabrReset = () => {
         try {
-          const v = document.querySelector('video');
-          if (v && v.currentTime > 1.0) return false;
+          if (hasPlaybackStarted()) return false;
           const p = document.querySelector('#movie_player, .html5-video-player');
           const vd = p && typeof p.getVideoData === 'function' ? p.getVideoData() : null;
           const vid = (vd && vd.video_id) || new URLSearchParams(location.search).get('v');
-          const tries = vid ? (reloadCounts.get(vid) || 0) : 99;
-          const now = Date.now();
-          if (!vid || tries >= 2 || now - (lastResetAt.get(vid) || 0) < 600 || !p || typeof p.loadVideoById !== 'function') return false;
-          if (reloadCounts.size > 64) { reloadCounts.clear(); lastResetAt.clear(); }
-          reloadCounts.set(vid, tries + 1);
-          lastResetAt.set(vid, now);
+          if (!vid || reloadedVids.has(vid) || !p || typeof p.loadVideoById !== 'function') return false;
+          if (reloadedVids.size > 64) reloadedVids.clear();
+          reloadedVids.add(vid);
           if (vd) try { vd.isInlinePlaybackNoAd = true; } catch {}
           try { if (typeof p.cancelPlayback === 'function') p.cancelPlayback(); } catch {}
           setTimeout(() => {
             try {
-              const cur = document.querySelector('video');
-              if (!cur || cur.currentTime < 0.5) p.loadVideoById(vid);
+              if (!hasPlaybackStarted()) p.loadVideoById(vid);
             } catch {}
           }, 80);
           return true;
@@ -286,9 +324,10 @@ function installPlayerFilter() {
         apply(target, thisArg, argList) {
           const reqUrl = typeof argList[0] === 'string' ? argList[0] : (argList[0] && argList[0].url) || '';
           const p = Reflect.apply(target, thisArg, argList);
-          if (!reqUrl.includes('googlevideo.com') || !reqUrl.includes('sabr=1') || isPremium()) return p;
+          // Fast-path: once playback has started/buffered, never touch SABR fetch streams!
+          if (!reqUrl.includes('googlevideo.com') || !reqUrl.includes('sabr=1') || isPremium() || hasPlaybackStarted()) return p;
           return p.then(resp => {
-            if (!resp || !resp.ok || !resp.body) return resp;
+            if (!resp || !resp.ok || !resp.body || hasPlaybackStarted()) return resp;
             const reader = resp.body.getReader();
             const chunks = [];
             let total = 0;
@@ -303,7 +342,7 @@ function installPlayerFilter() {
                         const merged = new Uint8Array(total);
                         let off = 0;
                         for (const c of chunks) { merged.set(c, off); off += c.byteLength; }
-                        if (rewriteBackoff(merged)) triggerSabrReset();
+                        if (rewriteAdBackoffUmp(merged)) triggerSabrReset();
                         ctrl.enqueue(merged);
                       }
                       ctrl.close();
@@ -312,7 +351,7 @@ function installPlayerFilter() {
                     if (passthrough) { ctrl.enqueue(value); return; }
                     chunks.push(value);
                     total += value.byteLength;
-                    if (total > 1200) {
+                    if (total > 512) {
                       passthrough = true;
                       for (const c of chunks) ctrl.enqueue(c);
                       chunks.length = 0;
