@@ -227,7 +227,8 @@ function installPlayerFilter() {
   try {
     if (!globalThis.__sqSabrFixInstalled && typeof globalThis.fetch === 'function' && typeof ReadableStream === 'function') {
       globalThis.__sqSabrFixInstalled = true;
-      const reloadedVids = new Set();
+      const reloadCounts = new Map();
+      const lastResetAt = new Map();
       const origSabrFetch = globalThis.fetch;
       const isPremium = () => {
         try { return !!document.querySelector('#logo-icon [aria-label*="Premium"], ytd-topbar-logo-renderer[is-premium], ytmusic-logo[is-premium]'); } catch { return false; }
@@ -258,12 +259,16 @@ function installPlayerFilter() {
       const triggerSabrReset = () => {
         try {
           const v = document.querySelector('video');
-          if (v && v.currentTime > 1.0) return;
+          if (v && v.currentTime > 1.0) return false;
           const p = document.querySelector('#movie_player, .html5-video-player');
           const vd = p && typeof p.getVideoData === 'function' ? p.getVideoData() : null;
           const vid = (vd && vd.video_id) || new URLSearchParams(location.search).get('v');
-          if (!vid || reloadedVids.has(vid) || !p || typeof p.loadVideoById !== 'function') return;
-          reloadedVids.add(vid);
+          const tries = vid ? (reloadCounts.get(vid) || 0) : 99;
+          const now = Date.now();
+          if (!vid || tries >= 2 || now - (lastResetAt.get(vid) || 0) < 600 || !p || typeof p.loadVideoById !== 'function') return false;
+          if (reloadCounts.size > 64) { reloadCounts.clear(); lastResetAt.clear(); }
+          reloadCounts.set(vid, tries + 1);
+          lastResetAt.set(vid, now);
           if (vd) try { vd.isInlinePlaybackNoAd = true; } catch {}
           try { if (typeof p.cancelPlayback === 'function') p.cancelPlayback(); } catch {}
           setTimeout(() => {
@@ -272,7 +277,10 @@ function installPlayerFilter() {
               if (!cur || cur.currentTime < 0.5) p.loadVideoById(vid);
             } catch {}
           }, 80);
-        } catch {}
+          return true;
+        } catch {
+          return false;
+        }
       };
       globalThis.fetch = new Proxy(origSabrFetch, {
         apply(target, thisArg, argList) {
@@ -432,6 +440,56 @@ function runBraveScriptletCalls(calls) {
   }
   const unq = s => (typeof s === 'string' && s.length >= 2 && s[0] === "'" && s[s.length - 1] === "'") ? s.slice(1, -1) : String(s || '');
 
+  // Coalesce all fetch-rewriting scriptlets (sqJsonPruneFetch + sqTrustedRpfr) into ONE single Proxy
+  // to avoid stacking 8+ nested fetch wrappers on YouTube.
+  const fetchPruneRules = [];
+  const fetchReplaceRules = [];
+  let unifiedFetchInstalled = false;
+  function ensureUnifiedFetch() {
+    if (unifiedFetchInstalled || typeof globalThis.fetch !== 'function') return;
+    unifiedFetchInstalled = true;
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = new Proxy(origFetch, {
+      apply(t, thisArg, a) {
+        const reqUrl = typeof a[0] === 'string' ? a[0] : (a[0] && a[0].url) || '';
+        const p = Reflect.apply(t, thisArg, a);
+        const matchPrunes = fetchPruneRules.filter(r => !r.urlMatch || matches(reqUrl, r.urlMatch));
+        const matchReplaces = fetchReplaceRules.filter(r => !r.urlSpec || matches(reqUrl, r.urlSpec));
+        if (!matchPrunes.length && !matchReplaces.length) return p;
+        return p.then(resp => {
+          if (!resp || typeof resp !== 'object') return resp;
+          const mUrl = resp.url || reqUrl;
+          const activePrunes = matchPrunes.filter(r => !r.urlMatch || matches(mUrl, r.urlMatch));
+          const activeReplaces = matchReplaces.filter(r => !r.urlSpec || matches(mUrl, r.urlSpec));
+          if (!activePrunes.length && !activeReplaces.length) return resp;
+          const origJson = resp.json.bind(resp), origText = resp.text.bind(resp);
+          const applyText = txt => {
+            if (typeof txt !== 'string' || !txt) return txt;
+            let cur = txt;
+            for (const r of activeReplaces) {
+              cur = r.re ? cur.replace(r.re, r.rawRep) : (cur.includes(r.rawPat) ? cur.split(r.rawPat).join(r.rawRep) : cur);
+            }
+            if (activePrunes.length) {
+              try {
+                const d = JSON.parse(cur);
+                for (const r of activePrunes) pruneObj(d, r.rawPaths);
+                cur = JSON.stringify(d);
+              } catch {}
+            }
+            return cur;
+          };
+          try {
+            resp.text = () => origText().then(applyText);
+            resp.json = () => activeReplaces.length
+              ? origText().then(txt => JSON.parse(applyText(txt)))
+              : origJson().then(d => { try { for (const r of activePrunes) pruneObj(d, r.rawPaths); } catch {} return d; });
+          } catch {}
+          return resp;
+        });
+      },
+    });
+  }
+
   const handlers = {
     sqSetConstant(chain, rawValue) {
       if (typeof chain !== 'string' || !chain) return;
@@ -480,25 +538,8 @@ function runBraveScriptletCalls(calls) {
     },
     sqJsonPruneFetch(rawPaths, _needles, a3, a4) {
       if (!rawPaths || typeof globalThis.fetch !== 'function') return;
-      const urlMatch = parseUrlMatch([a3, a4]);
-      const origFetch = globalThis.fetch;
-      globalThis.fetch = new Proxy(origFetch, {
-        apply(t, thisArg, a) {
-          const reqUrl = typeof a[0] === 'string' ? a[0] : (a[0] && a[0].url) || '';
-          const p = Reflect.apply(t, thisArg, a);
-          if (urlMatch && !matches(reqUrl, urlMatch)) return p;
-          return p.then(resp => {
-            if (!resp || typeof resp !== 'object') return resp;
-            if (urlMatch && !matches(resp.url || reqUrl, urlMatch)) return resp;
-            const origJson = resp.json.bind(resp), origText = resp.text.bind(resp);
-            try {
-              resp.json = () => origJson().then(d => { try { return pruneObj(d, rawPaths); } catch { return d; } });
-              resp.text = () => origText().then(txt => { try { const d = JSON.parse(txt); pruneObj(d, rawPaths); return JSON.stringify(d); } catch { return txt; } });
-            } catch {}
-            return resp;
-          });
-        },
-      });
+      fetchPruneRules.push({ rawPaths, urlMatch: parseUrlMatch([a3, a4]) });
+      ensureUnifiedFetch();
     },
     sqJsonPruneXhr(rawPaths, _needles, a3, a4) {
       if (!rawPaths || typeof XMLHttpRequest === 'undefined') return;
@@ -521,25 +562,8 @@ function runBraveScriptletCalls(calls) {
       const rawPat = unq(pattern), rawRep = unq(replacement);
       const re = rawPat.startsWith('/') ? parseRe(rawPat) : null;
       const urlSpec = urlFilter ? String(urlFilter).replace(/^url:/, '') : '';
-      const rewrite = txt => typeof txt !== 'string' ? txt : re ? txt.replace(re, rawRep) : (txt.includes(rawPat) ? txt.split(rawPat).join(rawRep) : txt);
-      const origFetch = globalThis.fetch;
-      globalThis.fetch = new Proxy(origFetch, {
-        apply(t, thisArg, a) {
-          const reqUrl = typeof a[0] === 'string' ? a[0] : (a[0] && a[0].url) || '';
-          const p = Reflect.apply(t, thisArg, a);
-          if (urlSpec && !matches(reqUrl, urlSpec)) return p;
-          return p.then(resp => {
-            if (!resp || typeof resp !== 'object') return resp;
-            if (urlSpec && !matches(resp.url || reqUrl, urlSpec)) return resp;
-            const origText = resp.text.bind(resp);
-            try {
-              resp.text = () => origText().then(rewrite);
-              resp.json = () => origText().then(txt => JSON.parse(rewrite(txt)));
-            } catch {}
-            return resp;
-          });
-        },
-      });
+      fetchReplaceRules.push({ rawPat, rawRep, re, urlSpec });
+      ensureUnifiedFetch();
     },
     sqTrustedRxhr(pattern, replacement, urlFilter) {
       if (!pattern || typeof XMLHttpRequest === 'undefined') return;

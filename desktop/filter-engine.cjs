@@ -478,6 +478,16 @@ function create({
     }
   }
 
+  function isGenericHide(url) {
+    if (!engine || !C.hostFor(url)) return false;
+    try {
+      if (typeof engine.urlCosmeticResources === 'function') {
+        return engine.urlCosmeticResources(url)?.generichide === true;
+      }
+    } catch {}
+    return false;
+  }
+
   function scriptletsFor(url) {
     if (!engine || !C.hostFor(url)) return '';
     try {
@@ -528,7 +538,7 @@ function create({
     if (!file) return;
     try {
       previousEntries = await readCache(file + '.previous');
-      compile(previousEntries);
+      if (!SOURCES.slice(0, REQUIRED).every(u => previousEntries[u])) throw Error('incomplete rollback');
       rollbackAvailable = true;
     } catch {
       previousEntries = null;
@@ -790,6 +800,7 @@ function create({
     match,
     decide,
     cosmetics,
+    isGenericHide,
     scriptletsFor,
     scriptletCallsFor,
     procedural: proceduralFor,

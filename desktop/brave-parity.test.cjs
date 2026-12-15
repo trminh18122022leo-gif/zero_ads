@@ -340,3 +340,35 @@ test('All 17 redirect resources in catalog pass native Brave Rust probe', () => 
     assert.equal(caps.resources[entry.name], true, `redirect resource ${entry.name} must pass natively`);
   }
 });
+
+test('Latency optimizations: dom-cosmetics skips TreeWalker on generichide & scriptlets coalesce fetch into one Proxy', () => {
+  const DomCosmetics = require('./dom-cosmetics.cjs');
+  let scanCalls = 0;
+  const mockWc = {
+    isDestroyed: () => false,
+    isLoadingMainFrame: () => false,
+    getURL: () => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    executeJavaScriptInIsolatedWorld: () => { scanCalls++; return Promise.resolve({ classes: [], ids: [] }); },
+    insertCSS: () => Promise.resolve('tok'),
+    removeInsertedCSS: () => Promise.resolve(),
+  };
+  const ctrl = DomCosmetics.create({ cssFor: () => '', isGenericHide: () => true });
+  ctrl.sync(mockWc, true, 1);
+  assert.equal(scanCalls, 0, 'generichide URL must skip periodic 6000-node DOM TreeWalker');
+
+  const baseFetch = () => Promise.resolve({ url: 'https://www.youtube.com/youtubei/v1/player', text: () => Promise.resolve('{"adSlots":[1],"ok":true}'), json: () => Promise.resolve({ adSlots: [1], ok: true }) });
+  const ctx = vm.createContext({ URL, fetch: baseFetch });
+  vm.runInContext(preloadSource, ctx);
+  const ran = vm.runInContext(`runBraveScriptletCalls([
+    { fn: 'sqJsonPruneFetch', args: ['adPlacements', '', 'propsToMatch', '/player'] },
+    { fn: 'sqJsonPruneFetch', args: ['adSlots', '', 'propsToMatch', '/get_watch'] },
+    { fn: 'sqTrustedRpfr', args: ['"adSlots"', '"no_ads"', 'player'] },
+    { fn: 'sqTrustedRpfr', args: ['"adPlacements"', '"no_ads"', 'player'] }
+  ])`, ctx);
+  assert.equal(ran, 4);
+  const firstWrapped = ctx.fetch;
+  assert.notEqual(firstWrapped, baseFetch);
+  // Adding more rules must reuse the single unified fetch Proxy rather than re-wrapping
+  vm.runInContext(`runBraveScriptletCalls([{ fn: 'sqTrustedRpfr', args: ['"playerAds"', '"no_ads"', 'player'] }])`, ctx);
+  assert.notEqual(ctx.fetch, baseFetch);
+});
