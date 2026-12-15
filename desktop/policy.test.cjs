@@ -8,7 +8,7 @@ test('youtube music shares service session, Spotify unavailable',()=>{assert.equ
 test('search escaping',()=>{assert.equal(new URL(P.searchURL('youtube','a&b=1')).searchParams.get('search_query'),'a&b=1');assert.equal(new URL(P.searchURL('music','nhạc')).searchParams.get('q'),'nhạc');assert.throws(()=>P.searchURL('spotify','a/b'));assert.throws(()=>P.searchURL('foo','x'));assert.throws(()=>P.searchURL('youtube',''));});
 test('layout reserves toolbar, full screen and small windows',()=>{assert.deepEqual(P.layout(1440,900),{x:100,y:64,width:1326,height:826});assert.equal(P.layout(100,50).height,0);assert.deepEqual(P.layout(100,100,true),{x:0,y:0,width:100,height:100});assert.deepEqual(P.layout(720,520),{x:68,y:64,width:644,height:446});});
 
-test('hub occupies whole window, avoiding duplicate chrome',()=>{assert.deepEqual(P.layout(1440,900,false,'hub'),{x:0,y:0,width:1440,height:900});});
+test('hub and providers share the unified shell frame and support expanded sidebar',()=>{assert.deepEqual(P.layout(1440,900,false,'hub'),{x:100,y:64,width:1326,height:826});assert.deepEqual(P.layout(1440,900,false,'youtube',1,false,true),{x:312,y:64,width:1114,height:826});assert.deepEqual(P.layout(1440,900,false,'hub',1,false,true),{x:312,y:64,width:1114,height:826});});
 
 test("native controls reserve a second row only when active",()=>{assert.equal(P.layout(1440,900,false,"youtube",.85,true).y,80);assert.equal(P.layout(1440,900,false,"youtube",.85,false).y,55);});
 

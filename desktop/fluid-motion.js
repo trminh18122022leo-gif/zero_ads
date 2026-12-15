@@ -103,7 +103,7 @@
       if(tip){tip.classList.remove('visible');tip.setAttribute('aria-hidden','true');}
     }
     function showTip(b){
-      if(doc.body.classList.contains('collapsed')&&nav.id==='nav')return hideTip();
+      if(doc.body.classList.contains('collapsed')||doc.body.classList.contains('sidebar-expanded'))return hideTip();
       const label=b.dataset.tooltip||b.getAttribute('aria-label')||b.getAttribute('title');
       if(!label)return hideTip();
       if(b.hasAttribute('title')&&!b.dataset.tooltip){b.dataset.tooltip=b.getAttribute('title');b.removeAttribute('title');}

@@ -684,3 +684,14 @@ body.light #toast{background:rgba(28,30,44,.92);color:#fff}
   .sq-glass-tooltip{transition:none!important}
   aside#sidebar,.sq-side-utility,.sq-util-btn,.sq-liquid-bridge{transition:none!important}
 }
+
+/* Embedded inside unified Electron shell: suppress duplicate Hub header & sidebar so
+   switching between Home/Library/Archive/Settings and YouTube/Music/SoundCloud/NCT
+   NEVER jumps or swaps the persistent Glassy Sidebar V10 & topbar! */
+body.sq-embedded-hub header,
+body.sq-embedded-hub aside#sidebar{display:none!important}
+body.sq-embedded-hub .layout{padding-top:4px;padding-bottom:84px}
+body.sq-embedded-hub main,
+body.sq-embedded-hub.collapsed main{margin-left:0!important;padding:8px 16px 24px 8px;max-width:none}
+body.sq-embedded-hub footer,
+body.sq-embedded-hub.collapsed footer{left:10px!important;right:16px;bottom:10px}
