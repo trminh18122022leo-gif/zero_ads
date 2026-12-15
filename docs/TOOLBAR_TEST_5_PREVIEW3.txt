@@ -1,0 +1,1 @@
+PASS: 2 provider icons, all Hub tabs clickable when unavailable, error status, compact modes, search, premium, native transport and responsive toolbar (IPC simulated)

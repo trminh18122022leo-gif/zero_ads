@@ -1,0 +1,15 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const P=require('./policy.cjs');
+test('separate services',()=>{assert.equal(P.serviceFor('https://www.youtube.com/shorts/abc'),'youtube');assert.equal(P.serviceFor('https://music.youtube.com/watch?v=x'),'music');assert.equal(P.serviceFor('https://open.spotify.com/track/x'),null);});
+test('exact origins, HTTPS, no credentials or ports',()=>{for(const u of ['https://youtube.com.evil.test','https://evil.test/?youtube.com','http://youtube.com','https://user@youtube.com','https://youtube.com:444','javascript:alert(1)','file:///etc/passwd'])assert.equal(P.serviceFor(u),null);});
+test('external rejects protocols',()=>{for(const u of ['file:///a','http://localhost','javascript:1','steam://abc','https://a@b.com'])assert.equal(P.externalURL(u),null);assert.equal(P.externalURL('https://accounts.google.com/'),'https://accounts.google.com/');});
+test('session URL restricted',()=>{const s='http://127.0.0.1:32123/session/'+'x'.repeat(43);assert.equal(P.localSession(s),s);assert.equal(P.localSession(s.replace('127.0.0.1','localhost')),null);assert.equal(P.localSession(s+'?x=1'),null);assert.equal(P.localNavigation(s+'#home',s),true);assert.equal(P.localNavigation(s.replace('32123','32124'),s),false);});
+test('youtube music shares service session, Spotify unavailable',()=>{assert.equal(P.partitionFor('youtube'),P.partitionFor('music'));assert.throws(()=>P.partitionFor('spotify'));assert.throws(()=>P.partitionFor('hub'));});
+test('search escaping',()=>{assert.equal(new URL(P.searchURL('youtube','a&b=1')).searchParams.get('search_query'),'a&b=1');assert.equal(new URL(P.searchURL('music','nhạc')).searchParams.get('q'),'nhạc');assert.throws(()=>P.searchURL('spotify','a/b'));assert.throws(()=>P.searchURL('foo','x'));assert.throws(()=>P.searchURL('youtube',''));});
+test('layout reserves toolbar, full screen and small windows',()=>{assert.deepEqual(P.layout(1440,900),{x:100,y:64,width:1326,height:826});assert.equal(P.layout(100,50).height,0);assert.deepEqual(P.layout(100,100,true),{x:0,y:0,width:100,height:100});assert.deepEqual(P.layout(720,520),{x:68,y:64,width:644,height:446});});
+
+test('hub occupies whole window, avoiding duplicate chrome',()=>{assert.deepEqual(P.layout(1440,900,false,'hub'),{x:0,y:0,width:1440,height:900});});
+
+test("native controls reserve a second row only when active",()=>{assert.equal(P.layout(1440,900,false,"youtube",.85,true).y,80);assert.equal(P.layout(1440,900,false,"youtube",.85,false).y,55);});
+
+test('Google auth window uses exact secure origins only',()=>{assert.equal(P.authNavigation('https://accounts.google.com/ServiceLogin'),true);assert.equal(P.authNavigation('https://music.youtube.com/'),true);for(const u of ['https://accounts.google.com.evil.example/','https://user@accounts.google.com/','http://accounts.google.com/','https://accounts.google.com:444/','https://evil.example/?next=accounts.google.com'])assert.equal(P.authNavigation(u),false);});

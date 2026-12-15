@@ -1,0 +1,7 @@
+{
+  "target": 0.95,
+  "min_sessions_per_group": 100,
+  "overall": "NO_EVIDENCE",
+  "groups": [],
+  "note": "Finite manual observations only; no guarantee about future playback. Failed or unknown sessions are not clean successes. Never pool Free and Premium, providers, playback modes or regions."
+}

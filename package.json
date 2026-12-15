@@ -1,0 +1,85 @@
+{
+  "name": "streamquiet-desktop",
+  "version": "6.0.0-preview.4",
+  "private": true,
+  "description": "StreamQuiet standalone media client with internal Chromium runtime",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test desktop/*.test.cjs",
+    "dist:win": "electron-builder --win nsis portable --x64",
+    "test:filters": "node desktop/check-filters.cjs && node --test desktop/filter-engine.test.cjs desktop/brave-engine.test.cjs desktop/cosmetic.test.cjs desktop/navigation-gate.test.cjs desktop/bounded-http.test.cjs desktop/sponsor.test.cjs desktop/content-resources.test.cjs",
+    "check:filters": "node desktop/check-filters.cjs",
+    "predist:win": "npm run check:strict && npm run check:electron && npm run test:runtime",
+    "setup:brave": "node desktop/install-brave.cjs",
+    "test:lists": "node desktop/check-lists.cjs",
+    "test:runtime": "node --test desktop/main-focus.test.cjs desktop/policy.test.cjs",
+    "check:media": "node scripts/check_media_runtime.cjs",
+    "check:strict": "node desktop/check-filters.cjs --brave --resources",
+    "check:electron": "node desktop/electron-check.cjs",
+    "test:lists:strict": "node desktop/check-lists.cjs --brave --resources",
+    "test:foundation": "node --test desktop/foundation.test.cjs",
+    "audit:rules": "node desktop/catalog-audit.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.0.12"
+  },
+  "productName": "StreamQuiet",
+  "build": {
+    "appId": "app.streamquiet.desktop",
+    "productName": "StreamQuiet",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "desktop/**/*",
+      "!desktop/*.test.cjs",
+      "package.json",
+      "!desktop/brave-runtime.cjs",
+      "!desktop/install-brave.cjs"
+    ],
+    "extraResources": [
+      {
+        "from": "build-backend/StreamQuietHub",
+        "to": "hub"
+      },
+      {
+        "from": "runtime/media",
+        "to": "media"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "StreamQuiet-${version}-Setup-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "StreamQuiet-${version}-Portable-${arch}.${ext}"
+    },
+    "asarUnpack": [
+      "**/*.node",
+      "**/adblock-rs/**"
+    ]
+  },
+  "optionalDependencies": {
+    "adblock-rs": "0.13.5"
+  },
+  "dependencies": {
+    "@ghostery/adblocker": "2.20.3"
+  },
+  "allowScripts": {
+    "adblock-rs@0.13.5": true,
+    "electron-winstaller@5.4.0": true
+  }
+}

@@ -1,0 +1,9 @@
+Toolbar dark text: #f1eef6 / #221f2a = 14.11:1 PASS
+Toolbar dark placeholder: #c7c0d0 / #1f1d25 = 9.42:1 PASS
+Toolbar light text: #282432 / #faf8fc = 14.33:1 PASS
+Toolbar light placeholder: #595263 / #ffffff = 7.47:1 PASS
+Hub dark text: #f4f0f7 / #282531 = 13.33:1 PASS
+Hub dark secondary: #c6c0cf / #282531 = 8.46:1 PASS
+Hub light text: #251f30 / #fbf9fd = 15.24:1 PASS
+Hub light secondary: #585261 / #fbf9fd = 7.18:1 PASS
+Dock selected text: #30213d / #d5bdf4 = 8.80:1 PASS

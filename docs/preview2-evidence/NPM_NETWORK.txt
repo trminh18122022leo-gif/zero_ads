@@ -1,0 +1,3 @@
+Attempt: npm view adblock-rs@0.13.5 version --fetch-retries=0 --fetch-timeout=5000
+Result: EAI_AGAIN getaddrinfo registry.npmjs.org (network/DNS unavailable).
+Dependency installation and real package/ABI testing were not performed.

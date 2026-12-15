@@ -1,0 +1,6 @@
+
+> streamquiet-desktop@5.0.0-preview.7 check:filters
+> node desktop/check-filters.cjs
+
+FAIL: Ghostery required; MODULE_NOT_FOUND
+Run npm.cmd install --no-audit --no-fund (do not omit dependencies).

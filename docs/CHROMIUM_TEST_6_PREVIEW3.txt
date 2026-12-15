@@ -1,0 +1,3 @@
+PASS: local synthetic-origin fixture www.youtube.com
+PASS: local synthetic-origin fixture music.youtube.com
+PASS: local synthetic-origin fixture www.youtube.com.evil.example

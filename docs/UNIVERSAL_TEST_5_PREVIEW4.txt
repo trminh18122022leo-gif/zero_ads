@@ -1,0 +1,1 @@
+PASS: unified search with local + mocked API, fallback without key, provider navigation intent, save dialog, hub IPC query, WAV playback and 10-band GraphicEQ import; no online playback

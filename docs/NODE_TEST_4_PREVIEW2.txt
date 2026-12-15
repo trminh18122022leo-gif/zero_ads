@@ -1,0 +1,254 @@
+
+> streamquiet-desktop@4.0.0-preview.2 test
+> node --test desktop/*.test.cjs
+
+TAP version 13
+# Subtest: legacy settings normalize to unknown, without claiming authentication
+ok 1 - legacy settings normalize to unknown, without claiming authentication
+  ---
+  duration_ms: 1.66295
+  type: 'test'
+  ...
+# Subtest: music and youtube share preference, spotify separate
+ok 2 - music and youtube share preference, spotify separate
+  ---
+  duration_ms: 0.454936
+  type: 'test'
+  ...
+# Subtest: declared free enables limited filter; unknown leaves choice unchanged
+ok 3 - declared free enables limited filter; unknown leaves choice unchanged
+  ---
+  duration_ms: 0.120412
+  type: 'test'
+  ...
+# Subtest: invalid input rejected
+ok 4 - invalid input rejected
+  ---
+  duration_ms: 0.157248
+  type: 'test'
+  ...
+# Subtest: reset removes declaration and disables filter only for selected group
+ok 5 - reset removes declaration and disables filter only for selected group
+  ---
+  duration_ms: 0.199862
+  type: 'test'
+  ...
+# Subtest: session reset groups YouTube and Music but never touches Hub or Spotify
+ok 6 - session reset groups YouTube and Music but never touches Hub or Spotify
+  ---
+  duration_ms: 0.307223
+  type: 'test'
+  ...
+# Subtest: narrow ad host matching including subdomains
+ok 7 - narrow ad host matching including subdomains
+  ---
+  duration_ms: 1.101142
+  type: 'test'
+  ...
+# Subtest: reject hostname spoofing and main navigation
+ok 8 - reject hostname spoofing and main navigation
+  ---
+  duration_ms: 0.348976
+  type: 'test'
+  ...
+# Subtest: preserve media, login and APIs
+ok 9 - preserve media, login and APIs
+  ---
+  duration_ms: 0.461617
+  type: 'test'
+  ...
+# Subtest: default enabled, invalid settings ignored
+ok 10 - default enabled, invalid settings ignored
+  ---
+  duration_ms: 0.948291
+  type: 'test'
+  ...
+# Subtest: one listener per partition; callback and count only actual blocks
+ok 11 - one listener per partition; callback and count only actual blocks
+  ---
+  duration_ms: 1.791964
+  type: 'test'
+  ...
+# Subtest: route allowlist and service boundaries
+ok 12 - route allowlist and service boundaries
+  ---
+  duration_ms: 0.259812
+  type: 'test'
+  ...
+# Subtest: switch mutes all inactive players before unmuting selected one, no autoplay
+ok 13 - switch mutes all inactive players before unmuting selected one, no autoplay
+  ---
+  duration_ms: 1.964685
+  type: 'test'
+  ...
+# Subtest: inactive media-start and navigation cannot unmute old view
+ok 14 - inactive media-start and navigation cannot unmute old view
+  ---
+  duration_ms: 0.293072
+  type: 'test'
+  ...
+# Subtest: normal refresh does not pause active view; deleted view is ignored
+ok 15 - normal refresh does not pause active view; deleted view is ignored
+  ---
+  duration_ms: 0.199842
+  type: 'test'
+  ...
+# Subtest: 85 percent shell and provider bounds align in DIPs
+ok 16 - 85 percent shell and provider bounds align in DIPs
+  ---
+  duration_ms: 0.383649
+  type: 'test'
+  ...
+# Subtest: pasted video URL routes to YouTube
+ok 17 - pasted video URL routes to YouTube
+  ---
+  duration_ms: 1.986367
+  type: 'test'
+  ...
+# Subtest: pasted music URL routes to Music
+ok 18 - pasted music URL routes to Music
+  ---
+  duration_ms: 0.407545
+  type: 'test'
+  ...
+# Subtest: keyword remains a provider search
+ok 19 - keyword remains a provider search
+  ---
+  duration_ms: 0.255736
+  type: 'test'
+  ...
+# Subtest: unsupported URL is rejected
+ok 20 - unsupported URL is rejected
+  ---
+  duration_ms: 0.421807
+  type: 'test'
+  ...
+# Subtest: main search works from Hub without API
+ok 21 - main search works from Hub without API
+  ---
+  duration_ms: 0.441786
+  type: 'test'
+  ...
+# Subtest: direct link overrides selected service and rejects spoofed origin
+ok 22 - direct link overrides selected service and rejects spoofed origin
+  ---
+  duration_ms: 0.25163
+  type: 'test'
+  ...
+# Subtest: safe default for missing service choice
+ok 23 - safe default for missing service choice
+  ---
+  duration_ms: 1.218108
+  type: 'test'
+  ...
+# Subtest: real main routing keeps independent views, focuses audio, zooms and preserves URL
+ok 24 - real main routing keeps independent views, focuses audio, zooms and preserves URL
+  ---
+  duration_ms: 15.002599
+  type: 'test'
+  ...
+# Subtest: encrypted transfer round trip and fresh salt
+ok 25 - encrypted transfer round trip and fresh salt
+  ---
+  duration_ms: 815.415844
+  type: 'test'
+  ...
+# Subtest: segment bounds and merging
+ok 26 - segment bounds and merging
+  ---
+  duration_ms: 0.522629
+  type: 'test'
+  ...
+# Subtest: subtitle sponsorship candidates use exact cue bounds only
+ok 27 - subtitle sponsorship candidates use exact cue bounds only
+  ---
+  duration_ms: 0.720067
+  type: 'test'
+  ...
+# Subtest: separate services
+ok 28 - separate services
+  ---
+  duration_ms: 1.006559
+  type: 'test'
+  ...
+# Subtest: exact origins, HTTPS, no credentials or ports
+ok 29 - exact origins, HTTPS, no credentials or ports
+  ---
+  duration_ms: 0.353334
+  type: 'test'
+  ...
+# Subtest: external rejects protocols
+ok 30 - external rejects protocols
+  ---
+  duration_ms: 0.161765
+  type: 'test'
+  ...
+# Subtest: session URL restricted
+ok 31 - session URL restricted
+  ---
+  duration_ms: 0.436388
+  type: 'test'
+  ...
+# Subtest: youtube music shares service session, Spotify isolated
+ok 32 - youtube music shares service session, Spotify isolated
+  ---
+  duration_ms: 0.303759
+  type: 'test'
+  ...
+# Subtest: search escaping
+ok 33 - search escaping
+  ---
+  duration_ms: 1.137968
+  type: 'test'
+  ...
+# Subtest: layout reserves toolbar, full screen and small windows
+ok 34 - layout reserves toolbar, full screen and small windows
+  ---
+  duration_ms: 0.634458
+  type: 'test'
+  ...
+# Subtest: hub occupies whole window, avoiding duplicate chrome
+ok 35 - hub occupies whole window, avoiding duplicate chrome
+  ---
+  duration_ms: 0.210177
+  type: 'test'
+  ...
+# Subtest: bounded restart attempts
+ok 36 - bounded restart attempts
+  ---
+  duration_ms: 0.660928
+  type: 'test'
+  ...
+# Subtest: brief ready state does not reset restart storm
+ok 37 - brief ready state does not reset restart storm
+  ---
+  duration_ms: 0.118919
+  type: 'test'
+  ...
+# Subtest: stable session renews budget
+ok 38 - stable session renews budget
+  ---
+  duration_ms: 0.088714
+  type: 'test'
+  ...
+# Subtest: manual retry resets budget
+ok 39 - manual retry resets budget
+  ---
+  duration_ms: 0.108975
+  type: 'test'
+  ...
+# Subtest: release verification rejects changed artifact and wrong key
+ok 40 - release verification rejects changed artifact and wrong key
+  ---
+  duration_ms: 10.953424
+  type: 'test'
+  ...
+1..40
+# tests 40
+# suites 0
+# pass 40
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 952.467441

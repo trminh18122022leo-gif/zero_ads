@@ -1,0 +1,1 @@
+PASS: Hub search, selected service, tab sync, account command, Ctrl+K, 720px, theme, native transport controls; simulated IPC only

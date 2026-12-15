@@ -1,0 +1,12 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),http=require('node:http');
+const {getHttps}=require('./bounded-http.cjs');
+async function fixture(t,handler){const server=http.createServer(handler);await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>{server.closeAllConnections();server.close();});return (_url,opts,cb)=>http.get(`http://127.0.0.1:${server.address().port}/`,opts,cb);}
+const url='https://fixture.example/';const options={maxBytes:128*1024,timeoutMs:1000};
+test('native reader drains large response with connection close, without Undici',async t=>{const payload=Buffer.alloc(100*1024,97),request=await fixture(t,(_q,r)=>{r.setHeader('Connection','close');r.end(payload);});const data=await getHttps(url,{...options,request});assert.deepEqual(data.body,payload);});
+test('native reader rejects non-success and redirect without following or buffering',async t=>{let hits=0;const request=await fixture(t,(_q,r)=>{hits++;r.writeHead(302,{Location:'https://other.example/'});r.end(Buffer.alloc(200*1024));});await assert.rejects(getHttps(url,{...options,request}),/HTTP status 302/);assert.equal(hits,1);});
+test('native reader handles SponsorBlock 404 without reading error body',async t=>{const request=await fixture(t,(_q,r)=>{r.writeHead(404);r.end(Buffer.alloc(200*1024));});const data=await getHttps(url,{...options,request,allowedStatus:[200,404]});assert.equal(data.status,404);assert.equal(data.body.length,0);});
+test('native reader bounds actual bytes for chunked response',async t=>{const request=await fixture(t,(_q,r)=>{r.write(Buffer.alloc(100*1024));r.end(Buffer.alloc(100*1024));});await assert.rejects(getHttps(url,{...options,request}),/too large/);});
+test('native reader rejects truncated transfer',async t=>{const request=await fixture(t,(_q,r)=>{r.writeHead(200,{'Content-Length':100000});r.write('partial');setTimeout(()=>r.destroy(),20);});await assert.rejects(getHttps(url,{...options,request}),/abort|incomplete|socket/i);});
+test('native reader enforces whole request deadline',async t=>{const request=await fixture(t,(_q,r)=>{r.write('partial');});await assert.rejects(getHttps(url,{...options,timeoutMs:80,request}),/deadline/);});
+test('native reader rejects insecure or credentialed URL before request',async()=>{await assert.rejects(getHttps('http://fixture.example/',options));await assert.rejects(getHttps('https://user:pass@fixture.example/',options));});

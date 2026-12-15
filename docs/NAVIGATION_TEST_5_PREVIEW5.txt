@@ -1,0 +1,1 @@
+PASS: bridged local HTTP backend, 8 main destinations, nested tools, legacy collection aliases, rapid switching and reduced motion, desktop bridge, two provider intents and no Spotify workspace

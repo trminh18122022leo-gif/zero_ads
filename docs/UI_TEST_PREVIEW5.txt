@@ -1,0 +1,1 @@
+PASS: 14 routes, save, queue, mock YouTube/Spotify embeds, real WAV decoding/speed, profile isolation, theme, batch watchlist; no JS errors

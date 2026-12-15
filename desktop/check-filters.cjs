@@ -1,0 +1,10 @@
+'use strict';
+const {verify,nativeAdapter,verifyNativeResource}=require('./brave-engine.cjs');const R=require('./content-resources.cjs');
+const flags=new Set(process.argv.slice(2));
+function detail(e){return `${e.code||'ERROR'}: ${String(e.message||e).split('\n')[0]}`;}
+let G;try{G=verify(require('@ghostery/adblocker'));console.log('PASS: Ghostery package and matcher self-test.');}catch(e){console.error('FAIL: Ghostery required; '+detail(e));process.exit(1);}
+try{const e=G.FiltersEngine.parse('||ad.sq-test.example^$script,redirect=noop.js');if(!R.setup(e))throw Error('resource API unavailable');const r=e.match(G.Request.fromRawDetails({url:'https://ad.sq-test.example/a.js',sourceUrl:'https://www.youtube.com/',type:'script'}));if(!R.safeRedirect(r.redirect,'script'))throw Error('resource replacement not verified');console.log('PASS: local resource replacement.');}catch(e){console.warn('NOT VERIFIED: resource replacement: '+detail(e));if(flags.has('--resources'))process.exitCode=1;}
+let native;try{native=nativeAdapter(require('adblock-rs'));console.log('PASS: Brave Rust native matcher self-test ('+native.format+'). Runtime: '+(process.versions.electron?'Electron '+process.versions.electron:'Node '+process.version));}catch(e){console.warn('Brave Rust not available: '+detail(e)+'; Ghostery fallback.');if(flags.has('--brave'))process.exitCode=1;}
+if(native&&flags.has('--resources'))try{verifyNativeResource(native);console.log('PASS: Brave Rust native resource replacement.');}catch(e){console.error('FAIL: native resource probe: '+detail(e));process.exitCode=1;}
+if(native){try{const caps=require('./native-capabilities.cjs').probe(native);console.log('Native feature inventory: '+JSON.stringify(caps));if(flags.has('--brave')&&(!caps.matcher||!caps.exception||!caps.firstParty||!caps.domainException))process.exitCode=1;}catch(e){console.error('Native feature inventory failed: '+detail(e));if(flags.has('--brave'))process.exitCode=1;}}
+console.log('NOTE: matcher probes do not establish real YouTube ad-free playback.');

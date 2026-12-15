@@ -1,0 +1,52 @@
+TAP version 13
+# Subtest: separate services
+ok 1 - separate services
+  ---
+  duration_ms: 0.745674
+  type: 'test'
+  ...
+# Subtest: exact origins, HTTPS, no credentials or ports
+ok 2 - exact origins, HTTPS, no credentials or ports
+  ---
+  duration_ms: 0.262396
+  type: 'test'
+  ...
+# Subtest: external rejects protocols
+ok 3 - external rejects protocols
+  ---
+  duration_ms: 0.193231
+  type: 'test'
+  ...
+# Subtest: session URL restricted
+ok 4 - session URL restricted
+  ---
+  duration_ms: 0.327694
+  type: 'test'
+  ...
+# Subtest: youtube music shares service session, Spotify isolated
+ok 5 - youtube music shares service session, Spotify isolated
+  ---
+  duration_ms: 0.283998
+  type: 'test'
+  ...
+# Subtest: search escaping
+ok 6 - search escaping
+  ---
+  duration_ms: 0.409798
+  type: 'test'
+  ...
+# Subtest: layout reserves toolbar, full screen and small windows
+ok 7 - layout reserves toolbar, full screen and small windows
+  ---
+  duration_ms: 1.295272
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 56.32134
