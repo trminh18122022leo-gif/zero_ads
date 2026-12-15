@@ -372,3 +372,89 @@ test('Latency optimizations: dom-cosmetics skips TreeWalker on generichide & scr
   vm.runInContext(`runBraveScriptletCalls([{ fn: 'sqTrustedRpfr', args: ['"playerAds"', '"no_ads"', 'player'] }])`, ctx);
   assert.notEqual(ctx.fetch, baseFetch);
 });
+
+test('App exit regression: destroying WebContents when view.webContents becomes undefined must not throw', async () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'sq-exit-'));
+  const ipcMain = new EventEmitter();
+  const app = new EventEmitter();
+  const sessions = new Map();
+  const views = [];
+  let win, dohCfg = null;
+  const preconnects = [];
+
+  class WC extends EventEmitter {
+    constructor(id) { super(); this.id = id; this.url = ''; this.navigationHistory = { canGoBack: () => false, canGoForward: () => false }; }
+    isDestroyed() { return !!this._dead; }
+    getURL() { return this.url; }
+    getTitle() { return ''; }
+    isLoading() { return false; }
+    isLoadingMainFrame() { return false; }
+    setWindowOpenHandler() {}
+    setAudioMuted() {}
+    setZoomFactor() {}
+    executeJavaScriptInIsolatedWorld() { return Promise.resolve(null); }
+    loadURL(u) { this.url = u; return Promise.resolve(); }
+    send() {}
+    close() { this._dead = true; this.emit('destroyed'); }
+  }
+  let nextId = 10;
+  class View {
+    constructor(o) {
+      this.options = o;
+      this._wc = new WC(nextId++);
+      const self = this;
+      this._wc.close = () => {
+        const wc = self._wc;
+        wc._dead = true;
+        // Mimic real Electron WebContentsView tearing down getter before emitting 'destroyed'
+        self._wc = undefined;
+        wc.emit('destroyed');
+      };
+      views.push(this);
+    }
+    get webContents() { return this._wc; }
+    setBounds() {}
+    setVisible() {}
+  }
+  class Window extends EventEmitter {
+    constructor() { super(); win = this; this.webContents = new WC(1); this.contentView = { addChildView() {}, removeChildView() {} }; }
+    getContentSize() { return [1440, 900]; }
+    isDestroyed() { return false; }
+    setFullScreen() {}
+    loadFile(f) { this.webContents.url = pathToFileURL(f).href; return Promise.resolve(); }
+  }
+  app.getPath = () => temp;
+  app.requestSingleInstanceLock = () => true;
+  app.whenReady = () => Promise.resolve();
+  app.configureHostResolver = cfg => { dohCfg = cfg; };
+  app.quit = () => {};
+  app.isPackaged = false;
+  const session = {
+    fromPartition(k) {
+      if (!sessions.has(k)) sessions.set(k, {
+        webRequest: { onBeforeRequest() {} },
+        setPermissionRequestHandler() {},
+        setPermissionCheckHandler() {},
+        preconnect(opts) { preconnects.push([k, opts.url]); },
+      });
+      return sessions.get(k);
+    },
+  };
+  const electron = { Menu: { buildFromTemplate: () => ({ popup() {} }) }, app, BrowserWindow: Window, WebContentsView: View, ipcMain, session, shell: { openExternal: () => Promise.resolve() }, dialog: { showMessageBox: async () => ({ response: 0 }) } };
+  const f = path.join(__dirname, 'main.cjs');
+  const req = createRequire(f);
+  const custom = k => k === 'electron' ? electron : k === 'node:child_process' ? { spawn: () => Object.assign(new EventEmitter(), { stdout: new EventEmitter(), kill() {} }) } : req(k);
+
+  try {
+    vm.runInNewContext(fs.readFileSync(f, 'utf8'), { require: custom, __dirname, process, URL, console, setTimeout, clearTimeout, Buffer }, { filename: f });
+    await new Promise(r => setImmediate(r));
+    assert.equal(dohCfg?.enableBuiltInResolver, true, 'must enable built-in DoH resolver');
+    assert.ok(preconnects.some(([, u]) => u === 'https://soundcloud.com'), 'must preconnect SoundCloud');
+    assert.ok(preconnects.some(([, u]) => u === 'https://www.nhaccuatui.com'), 'must preconnect NhacCuaTui');
+    ipcMain.emit('sq:command', { sender: win.webContents, senderFrame: { url: win.webContents.url } }, { action: 'select', id: 'soundcloud' });
+    assert.equal(views.length, 1);
+    assert.doesNotThrow(() => win.emit('closed'));
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+});
