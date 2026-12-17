@@ -92,15 +92,26 @@
       const lx=leftX+squeeze*0.5, rx=rightX-squeeze*0.5;
       const r=Math.min(pillR,(rx-lx)/2,(botY-topY)/2);
       const midY=(topY+botY)/2;
+      if(velStretch<0.5){
+        return `M ${(lx+r).toFixed(2)} ${topY.toFixed(2)} `
+          +`L ${(rx-r).toFixed(2)} ${topY.toFixed(2)} `
+          +`A ${r.toFixed(2)} ${r.toFixed(2)} 0 0 1 ${rx.toFixed(2)} ${(topY+r).toFixed(2)} `
+          +`L ${rx.toFixed(2)} ${(botY-r).toFixed(2)} `
+          +`A ${r.toFixed(2)} ${r.toFixed(2)} 0 0 1 ${(rx-r).toFixed(2)} ${botY.toFixed(2)} `
+          +`L ${(lx+r).toFixed(2)} ${botY.toFixed(2)} `
+          +`A ${r.toFixed(2)} ${r.toFixed(2)} 0 0 1 ${lx.toFixed(2)} ${(botY-r).toFixed(2)} `
+          +`L ${lx.toFixed(2)} ${(topY+r).toFixed(2)} `
+          +`A ${r.toFixed(2)} ${r.toFixed(2)} 0 0 1 ${(lx+r).toFixed(2)} ${topY.toFixed(2)} Z`;
+      }
       return `M ${(lx+r).toFixed(2)} ${topY.toFixed(2)} `
         +`L ${(rx-r).toFixed(2)} ${topY.toFixed(2)} `
-        +`Q ${rx.toFixed(2)} ${topY.toFixed(2)} ${rx.toFixed(2)} ${(topY+r).toFixed(2)} `
+        +`A ${r.toFixed(2)} ${r.toFixed(2)} 0 0 1 ${rx.toFixed(2)} ${(topY+r).toFixed(2)} `
         +`Q ${(rx-squeeze*0.35).toFixed(2)} ${midY.toFixed(2)} ${rx.toFixed(2)} ${(botY-r).toFixed(2)} `
-        +`Q ${rx.toFixed(2)} ${botY.toFixed(2)} ${(rx-r).toFixed(2)} ${botY.toFixed(2)} `
+        +`A ${r.toFixed(2)} ${r.toFixed(2)} 0 0 1 ${(rx-r).toFixed(2)} ${botY.toFixed(2)} `
         +`L ${(lx+r).toFixed(2)} ${botY.toFixed(2)} `
-        +`Q ${lx.toFixed(2)} ${botY.toFixed(2)} ${lx.toFixed(2)} ${(botY-r).toFixed(2)} `
+        +`A ${r.toFixed(2)} ${r.toFixed(2)} 0 0 1 ${lx.toFixed(2)} ${(botY-r).toFixed(2)} `
         +`Q ${(lx+squeeze*0.35).toFixed(2)} ${midY.toFixed(2)} ${lx.toFixed(2)} ${(topY+r).toFixed(2)} `
-        +`Q ${lx.toFixed(2)} ${topY.toFixed(2)} ${(lx+r).toFixed(2)} ${topY.toFixed(2)} Z`;
+        +`A ${r.toFixed(2)} ${r.toFixed(2)} 0 0 1 ${(lx+r).toFixed(2)} ${topY.toFixed(2)} Z`;
     }
     const safeTop=Math.max(spineTop+spineR+2,topY);
     const safeBot=Math.min(spineBot-spineR-2,botY);
@@ -137,6 +148,7 @@
       if(metaSvg?.isConnected||!shell)return;
       metaSvg=doc.createElementNS('http://www.w3.org/2000/svg','svg');
       metaSvg.setAttribute('class','sq-metaball-canvas');
+      metaSvg.setAttribute('preserveAspectRatio','none');
       metaSvg.setAttribute('aria-hidden','true');
       const defs=doc.createElementNS('http://www.w3.org/2000/svg','defs');
       const grad=doc.createElementNS('http://www.w3.org/2000/svg','linearGradient');
@@ -169,26 +181,28 @@
       marker.style.left='0px';
       marker.style.transform=`translate3d(${btnLeft}px,${leadY.toFixed(2)}px,0)`;
       if(!metaSvg||!metaPath||!shell)return;
-      const shR=shell.getBoundingClientRect(), navR=nav.getBoundingClientRect();
-      if(!shR.width||!shR.height)return;
-      metaSvg.setAttribute('viewBox',`0 0 ${shR.width.toFixed(1)} ${shR.height.toFixed(1)}`);
+      // Measure directly against metaSvg's own box (padding box inside border) for 1:1 exact pixel alignment!
+      const svgR=metaSvg.getBoundingClientRect(), btnR=button.getBoundingClientRect();
+      if(!svgR.width||!svgR.height||!btnR.width||!btnR.height)return;
+      metaSvg.setAttribute('viewBox',`0 0 ${svgR.width.toFixed(2)} ${svgR.height.toFixed(2)}`);
       const expanded=doc.body.classList.contains('sidebar-expanded')||doc.body.classList.contains('collapsed');
       const util=shell.querySelector('.sq-side-utility');
       const utilR=util?.getBoundingClientRect();
       const expandT=expanded&&utilR&&utilR.width>14?1:0;
-      const navOffsetTop=navR.top-shR.top;
-      const navOffsetLeft=navR.left-shR.left;
-      const topRaw=Math.min(leadY,trailY), botRaw=Math.max(leadY,trailY)+activeH;
-      const topY=navOffsetTop+topRaw, botY=navOffsetTop+botRaw;
-      const leftX=navOffsetLeft+btnLeft;
-      const rightX=leftX+btnWidth;
-      const utilLeft=utilR?(utilR.left-shR.left):shR.width-52;
-      const utilRight=utilR?(utilR.right-shR.left):shR.width-8;
-      const spineTop=utilR?(utilR.top-shR.top):8;
-      const spineBot=utilR?(utilR.bottom-shR.top):shR.height-8;
+      const baseTop=btnR.top-svgR.top;
+      const deltaMin=Math.min(leadY,trailY)-button.offsetTop;
+      const deltaMax=Math.max(leadY,trailY)-button.offsetTop;
+      const topY=baseTop+deltaMin;
+      const botY=baseTop+deltaMax+btnR.height;
+      const leftX=btnR.left-svgR.left;
+      const rightX=btnR.right-svgR.left;
+      const utilLeft=utilR?(utilR.left-svgR.left):svgR.width-52;
+      const utilRight=utilR?(utilR.right-svgR.left):svgR.width-8;
+      const spineTop=utilR?(utilR.top-svgR.top):8;
+      const spineBot=utilR?(utilR.bottom-svgR.top):svgR.height-8;
       const d=buildMetaballPath({
         topY,botY,leftX,rightX,utilLeft,utilRight,spineTop,spineBot,
-        spineR:22,pillR:expanded?16:Math.min(btnWidth/2,btnHeight/2),expandT,velStretch:Math.abs(leadY-trailY)
+        spineR:22,pillR:expanded?16:Math.min(btnR.width/2,btnR.height/2),expandT,velStretch:Math.abs(leadY-trailY)
       });
       metaPath.setAttribute('d',d);
       metaSheen.setAttribute('d',d);
@@ -233,6 +247,8 @@
       const ro=new ResizeObserver(sync);
       ro.observe(nav);if(shell)ro.observe(shell);
     }
+    const scroller=shell?.querySelector('.sq-side-main');
+    scroller?.addEventListener('scroll',()=>renderIndicator(liq.lead,liq.trail),{passive:true});
     root.addEventListener('resize',sync,{passive:true});
     media.addEventListener('change',sync);
     doc.addEventListener('visibilitychange',()=>{if(doc.hidden)liq.finish();});
