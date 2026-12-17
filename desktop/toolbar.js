@@ -9,7 +9,7 @@ const ad=document.querySelector('#ad-toggle');
 const count=document.querySelector('#ad-count');
 const routes=document.querySelector('#routes');
 const serviceSelect=document.querySelector('#search-service');
-let active='hub',hubPage='home',enabled=true,rendered='',lastActive=null,sidebarExpanded=false;
+let active='hub',hubPage='home',enabled=true,rendered='',lastActive=null,sidebarExpanded=false,miniMode=false,lastStatus={};
 
 const shortcuts={
   youtube:[['home','Trang chủ'],['shorts','Shorts'],['subscriptions','Đăng ký'],['explore','Khám phá'],['history','Lịch sử'],['playlists','Playlist'],['later','Xem sau'],['liked','Đã thích']],
@@ -52,11 +52,103 @@ for(const b of commands)b.onclick=()=>send(b.dataset.action);
 document.querySelector('#search').onsubmit=e=>{e.preventDefault();if(input.value.trim())send('search',{query:input.value,service:serviceSelect.value});};
 document.querySelector('#account').onclick=()=>send('account',{service:active==='hub'?serviceSelect.value:active});
 serviceSelect.onchange=()=>input.focus();
-document.addEventListener('keydown',e=>{
-  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();input.focus();}
-  if(e.key==='Escape'&&sidebarExpanded)setSidebarExpanded(false,true);
+const miniToggle=document.querySelector('#mini-toggle');
+miniToggle?.addEventListener('click',()=>send('toggleMini'));
+
+const paletteEl=document.querySelector('#sq-palette');
+const paletteInput=document.querySelector('#sq-palette-input');
+const paletteList=document.querySelector('#sq-palette-list');
+let paletteVisible=false,paletteItems=[],paletteIdx=0;
+const normFold=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();
+
+function buildPaletteCommands(){
+  const s=lastStatus||{};
+  return [
+    {label:'Trang chủ (Hub)',hint:'Tab',run:()=>send('hubPage',{page:'home'})},
+    {label:'Mở YouTube',hint:'Tab',run:()=>send('select',{id:'youtube'})},
+    {label:'Mở YouTube Music',hint:'Tab',run:()=>send('select',{id:'music'})},
+    {label:'Mở SoundCloud',hint:'Tab',run:()=>send('select',{id:'soundcloud'})},
+    {label:'Mở NhacCuaTui',hint:'Tab',run:()=>send('select',{id:'nhaccuatui'})},
+    {label:'Mở Đang phát (Trình phát nội bộ)',hint:'Hub',run:()=>send('hubPage',{page:'watch'})},
+    {label:'Mở Thư viện',hint:'Hub',run:()=>send('hubPage',{page:'library'})},
+    {label:'Mở Kho lưu trữ',hint:'Hub',run:()=>send('hubPage',{page:'archive'})},
+    {label:'Mở Lịch sử',hint:'Hub',run:()=>send('hubPage',{page:'history'})},
+    {label:'Mở Cài đặt',hint:'Hub',run:()=>send('hubPage',{page:'settings'})},
+    {label:'Lưu liên kết mới',hint:'Thao tác',run:()=>send('hubSave')},
+    {label:(miniMode?'Thoát ':'Bật ')+'Mini-Player nổi',hint:'Alt+M',run:()=>send('toggleMini')},
+    {label:'Đổi giao diện Sáng / Tối',hint:'Hiển thị',run:()=>toggleTheme()},
+    {label:'Ánh sáng nền (Ambient)',hint:s.ambientMode||'adaptive',run:()=>send('ambient')},
+    {label:(s.audioOnlyEnabled?'Tắt ':'Bật ')+'Chỉ nghe âm thanh (YouTube)',hint:s.audioOnlyEnabled?'Đang bật':'Tắt',run:()=>send('audioOnly',{enabled:!s.audioOnlyEnabled})},
+    {label:(s.dearrowEnabled?'Tắt ':'Bật ')+'DeArrow chuẩn hóa tiêu đề',hint:s.dearrowEnabled?'Đang bật':'Tắt',run:()=>send('dearrow',{enabled:!s.dearrowEnabled})},
+    {label:'Cấu hình SponsorBlock',hint:s.sponsorEnabled?'Đang bật':'Tắt',run:()=>send('sponsor')},
+    {label:(s.discordRpcEnabled?'Tắt ':'Bật ')+'Discord Rich Presence',hint:s.discordRpcEnabled?'Đang bật':'Tắt',run:()=>send('discordRpc',{enabled:!s.discordRpcEnabled})},
+    {label:(s.globalMediaKeysEnabled?'Tắt ':'Bật ')+'Phím media toàn hệ thống',hint:s.globalMediaKeysEnabled?'Đang bật':'Tắt',run:()=>send('globalMediaKeys',{enabled:!s.globalMediaKeysEnabled})},
+    {label:'Cấu hình bộ lọc nội dung',hint:'Adblock',run:()=>send('filterHelp')},
+    {label:'Tải lại trang hiện tại',hint:'Điều hướng',run:()=>send('reload')},
+  ];
+}
+
+function renderPalette(){
+  if(!paletteList)return;
+  const q=normFold(paletteInput?.value||'').trim();
+  const all=buildPaletteCommands();
+  paletteItems=q?all.filter(it=>normFold(it.label+' '+it.hint).includes(q)):all;
+  paletteIdx=Math.max(0,Math.min(paletteIdx,paletteItems.length-1));
+  if(!paletteItems.length){
+    const empty=document.createElement('div');
+    empty.className='sq-palette-empty';
+    empty.textContent='Không tìm thấy lệnh phù hợp.';
+    paletteList.replaceChildren(empty);
+    return;
+  }
+  paletteList.replaceChildren(...paletteItems.map((it,i)=>{
+    const btn=document.createElement('button');
+    btn.type='button';
+    btn.className='sq-palette-item'+(i===paletteIdx?' selected':'');
+    btn.setAttribute('role','option');
+    btn.setAttribute('aria-selected',String(i===paletteIdx));
+    const lbl=document.createElement('span');lbl.textContent=it.label;
+    const hint=document.createElement('small');hint.textContent=it.hint;
+    btn.append(lbl,hint);
+    btn.onmouseenter=()=>{paletteIdx=i;for(const [j,el] of [...paletteList.children].entries()){el.classList.toggle('selected',j===i);el.setAttribute('aria-selected',String(j===i));}};
+    btn.onclick=()=>{closePalette();it.run();};
+    return btn;
+  }));
+}
+
+function openPalette(){
+  if(!paletteEl||paletteVisible)return;
+  paletteVisible=true;paletteIdx=0;
+  paletteEl.hidden=false;
+  send('palette',{open:true});
+  if(paletteInput){paletteInput.value='';paletteInput.focus();}
+  renderPalette();
+}
+
+function closePalette(){
+  if(!paletteEl||!paletteVisible)return;
+  paletteVisible=false;
+  paletteEl.hidden=true;
+  send('palette',{open:false});
+}
+
+paletteEl?.addEventListener('click',e=>{if(e.target===paletteEl)closePalette();});
+paletteInput?.addEventListener('input',()=>{paletteIdx=0;renderPalette();});
+paletteInput?.addEventListener('keydown',e=>{
+  if(e.key==='ArrowDown'){e.preventDefault();if(paletteItems.length){paletteIdx=(paletteIdx+1)%paletteItems.length;renderPalette();paletteList.children[paletteIdx]?.scrollIntoView({block:'nearest'});}}
+  else if(e.key==='ArrowUp'){e.preventDefault();if(paletteItems.length){paletteIdx=(paletteIdx-1+paletteItems.length)%paletteItems.length;renderPalette();paletteList.children[paletteIdx]?.scrollIntoView({block:'nearest'});}}
+  else if(e.key==='Enter'){e.preventDefault();const item=paletteItems[paletteIdx];if(item){closePalette();item.run();}}
+  else if(e.key==='Escape'){e.preventDefault();closePalette();}
 });
-window.sq.onFocusSearch?.(()=>input.focus());
+
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='k'){e.preventDefault();if(paletteVisible)closePalette();input.focus();}
+  else if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='p'){e.preventDefault();if(paletteVisible)closePalette();else openPalette();}
+  else if(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key.toLowerCase()==='m'){e.preventDefault();send('toggleMini');}
+  else if(e.key==='Escape'){if(paletteVisible)closePalette();else if(sidebarExpanded)setSidebarExpanded(false,true);}
+});
+window.sq.onFocusSearch?.(()=>{if(paletteVisible)closePalette();input.focus();});
+window.sq.onTogglePalette?.(()=>{if(paletteVisible)closePalette();else openPalette();});
 
 const theme=document.querySelector('#theme');
 function toggleTheme(){
@@ -102,8 +194,13 @@ const tintMap={hub:[110,132,245],youtube:[235,68,94],music:[218,74,142],soundclo
 const labelMap={home:'TRANG CHỦ',youtube:'YOUTUBE',music:'YT MUSIC',soundcloud:'SOUNDCLOUD',nhaccuatui:'NHACCUATUI',watch:'ĐANG PHÁT',library:'THƯ VIỆN',archive:'KHO LƯU TRỮ',history:'LỊCH SỬ',settings:'CÀI ĐẶT'};
 
 window.sq.onStatus(s=>{
+  lastStatus=s||{};
   active=s.active;
   if(typeof s.hubPage==='string')hubPage=s.hubPage;
+  miniMode=!!s.miniMode;
+  document.body.classList.toggle('mini-mode',miniMode);
+  miniToggle?.setAttribute('aria-pressed',String(miniMode));
+  miniToggle&&(miniToggle.title=miniMode?'Thoát Mini-Player (Alt+M)':'Mini-Player nổi (Alt+M)');
   if(s.motionMode==='fluid'){document.body.classList.add('sq-motion-fluid');document.body.classList.remove('sq-motion-reduced');}
   else if(s.motionMode==='reduced'){document.body.classList.add('sq-motion-reduced');document.body.classList.remove('sq-motion-fluid');}
   if(typeof s.sidebarExpanded==='boolean'&&s.sidebarExpanded!==sidebarExpanded)setSidebarExpanded(s.sidebarExpanded,false);

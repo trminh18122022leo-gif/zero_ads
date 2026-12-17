@@ -463,6 +463,60 @@ body.sidebar-expanded .sq-util-btn:nth-child(5){transition-delay:240ms}
   .sq-util-vertical-label{display:none}
 }
 
+/* Mini-Player mode */
+body.mini-mode aside#sidebar.sq-sidebar-shell{display:none!important}
+body.mini-mode header{left:6px;right:6px;top:4px;height:36px;padding:0 8px}
+body.mini-mode .controls{gap:4px}
+body.mini-mode .controls form,body.mini-mode #theme,body.mini-mode #ad-toggle,body.mini-mode .info{display:none!important}
+body.mini-mode #menu{display:none!important}
+body.mini-mode .wordmark{display:flex!important}
+body.mini-mode .wordmark strong{display:inline!important;font-size:12.5px}
+#mini-toggle[aria-pressed=true]{background:rgba(124,142,248,.22);color:var(--accent)}
+
+/* Command Palette modal */
+.sq-palette{
+  position:fixed;inset:0;z-index:1200;display:grid;place-items:start center;padding:86px 20px 24px;
+  background:rgba(10,12,22,.46);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+}
+.sq-palette[hidden]{display:none!important}
+.sq-palette-card{
+  width:min(540px,100%);max-height:min(460px,calc(100vh - 120px));display:flex;flex-direction:column;
+  border-radius:18px;overflow:hidden;
+  background:rgba(24,28,44,.94);color:#eef1f9;
+  border:1px solid rgba(255,255,255,.18);
+  box-shadow:0 24px 60px rgba(6,8,18,.48);
+}
+body.light .sq-palette-card{
+  background:rgba(252,253,255,.96);color:#151823;
+  border-color:rgba(21,24,35,.12);box-shadow:0 22px 54px rgba(18,22,40,.22);
+}
+.sq-palette-head{
+  display:flex;align-items:center;gap:10px;padding:12px 14px;
+  border-bottom:1px solid rgba(255,255,255,.10);
+}
+body.light .sq-palette-head{border-bottom-color:rgba(21,24,35,.08)}
+.sq-palette-head input{
+  flex:1;min-width:0;border:0;outline:0;background:transparent;color:inherit;
+  font:500 14px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+.sq-palette-head kbd{
+  padding:2px 6px;border-radius:6px;font-size:11px;font-weight:600;
+  background:rgba(128,136,164,.18);color:inherit;opacity:.76;
+}
+.sq-palette-list{
+  overflow-y:auto;padding:6px;display:flex;flex-direction:column;gap:2px;
+}
+.sq-palette-item{
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:9px 12px;border:0;border-radius:10px;background:transparent;color:inherit;
+  font:500 13px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  text-align:left;cursor:pointer;
+}
+.sq-palette-item small{font-size:11.5px;opacity:.62;white-space:nowrap}
+.sq-palette-item.selected,.sq-palette-item:hover{background:rgba(108,128,242,.20)}
+body.light .sq-palette-item.selected,body.light .sq-palette-item:hover{background:rgba(72,96,220,.11)}
+.sq-palette-empty{padding:20px 14px;text-align:center;font-size:13px;opacity:.68}
+
 /* Accessible Reduced Motion: honors user toggle OR OS setting when Fluid Mode is not explicitly active */
 @media(prefers-reduced-motion:reduce){
   body:not(.sq-motion-fluid),body:not(.sq-motion-fluid) *,body:not(.sq-motion-fluid) *::before,body:not(.sq-motion-fluid) *::after{

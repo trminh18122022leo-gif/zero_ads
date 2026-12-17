@@ -6,7 +6,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlsplit, parse_qs
 from .core import Store, Coordinator, PROVIDERS, search_url, normalize_url, data_dir
 from .live import Live, ProviderError, watch_ids
-from . import archive, ingest, enhance, catalog, native, storage
+from . import archive, ingest, enhance, catalog, native, storage, lyrics, feeds
 
 WEB=Path(__file__).resolve().parent/'web'
 MAX_BODY=5*1024*1024
@@ -51,6 +51,9 @@ def dispatch(store, action, d):
     if action=='providers': return catalog.PROVIDERS
     if action=='followed_get': return {'channels':catalog.followed(store,p)}
     if action=='followed_set': return {'channels':catalog.followed(store,p,d['channels'])}
+    if action=='channel_rss': return feeds.channel_rss(d.get('channel',''))
+    if action=='oembed_title': return feeds.oembed_title(d.get('url',''))
+    if action=='lyrics_lookup': return lyrics.search(store,d.get('title',''),d.get('artist',''),d.get('duration'),bool(d.get('force')))
     if action=='match_local': return {'items':catalog.match_local(store,p,d['title'],d.get('artist',''))}
     if action=='native_capabilities': return native.capabilities()
     if action=='native_play': return native.play(store,p,d['id'])

@@ -860,3 +860,18 @@ body:not(.sq-motion-reduced) footer#now[data-media-loaded=true] .sq-eq-bar:nth-c
   background:radial-gradient(ellipse at 30% 25%,rgba(116,144,238,.22),transparent 58%),radial-gradient(circle at 75% 75%,rgba(130,96,220,.18),transparent 55%),linear-gradient(160deg,#121624,#0a0d16);
   color:rgba(226,234,252,.78);font-weight:500;
 }
+.sq-url-row{display:flex;gap:8px;align-items:center}
+.sq-url-row input{flex:1;min-width:0}
+.sq-url-row button{flex:none;white-space:nowrap}
+.sq-spectrum{
+  display:block;width:100%;max-width:420px;height:46px;margin:8px 0 4px;
+  border-radius:10px;background:rgba(130,148,196,.09);
+  border:1px solid rgba(150,168,216,.14);
+}
+.sq-spectrum[hidden]{display:none!important}
+.sq-lyrics-plain{
+  margin:8px 0 0;padding:10px 12px;max-height:220px;overflow-y:auto;
+  border-radius:10px;white-space:pre-wrap;font:400 13px/1.55 inherit;
+  background:rgba(130,148,196,.08);border:1px solid rgba(150,168,216,.14);
+}
+.sq-lyrics-plain[hidden]{display:none!important}

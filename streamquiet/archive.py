@@ -6,9 +6,9 @@ import hashlib, os, re, shutil, tempfile, threading
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 from .core import normalize_url, utc
-from . import storage
+from . import storage, metadata
 
-TYPES={'.mp4':'video/mp4','.webm':'video/webm','.wav':'audio/wav','.mp3':'audio/mpeg','.ogg':'audio/ogg','.m4a':'audio/mp4'}
+TYPES={'.mp4':'video/mp4','.webm':'video/webm','.wav':'audio/wav','.mp3':'audio/mpeg','.ogg':'audio/ogg','.m4a':'audio/mp4','.flac':'audio/flac'}
 CHUNK=1024*1024
 LOCK=threading.RLock()
 
@@ -62,6 +62,7 @@ def check_header(mime,h):
     if mime=='video/webm':return h.startswith(b'\x1a\x45\xdf\xa3')
     if mime=='audio/wav':return h[:4]==b'RIFF' and h[8:12]==b'WAVE'
     if mime=='audio/ogg':return h.startswith(b'OggS')
+    if mime=='audio/flac':return h.startswith(b'fLaC')
     if mime=='audio/mpeg':return h.startswith(b'ID3') or (len(h)>=2 and h[0]==255 and h[1]&224==224)
     return False
 
@@ -100,8 +101,8 @@ def put(store,p,stream,n,filename,title,source,rights):
     if rights not in ('owned','licensed'):raise ValueError('Cần xác nhận quyền lưu trữ media.')
     mime=TYPES.get(Path(filename).suffix.lower())
     if not mime or n<12 or (capacity() is not None and n>capacity()):raise ValueError('Định dạng hoặc dung lượng file không hợp lệ.')
-    title=str(title).strip() or Path(filename).name
-    if not 1<=len(title)<=300:raise ValueError('Tiêu đề tối đa 300 ký tự.')
+    raw_title=str(title).strip()
+    if raw_title and len(raw_title)>300:raise ValueError('Tiêu đề tối đa 300 ký tự.')
     source=canonical(source) if source else ''
     with LOCK:
         st=stats(store,p);volume,root=storage.choose(store,n)
@@ -115,6 +116,8 @@ def put(store,p,stream,n,filename,title,source,rights):
                 if first and not check_header(mime,part):raise ValueError('Nội dung không khớp định dạng media.')
                 first=False;remaining-=len(part);h.update(part);out.write(part)
             out.flush();os.fsync(out.fileno())
+        title=raw_title or metadata.suggest_title(tmp,mime) or Path(filename).name
+        if not 1<=len(title)<=300:raise ValueError('Tiêu đề tối đa 300 ký tự.')
         digest=h.hexdigest()
         with LOCK:
             st=stats(store,p)

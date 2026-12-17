@@ -69,10 +69,21 @@
     <button id="hub-retry" hidden title="Thử lại Hub" aria-label="Thử lại Hub">↻</button>
     <button data-action="external" hidden title="Mở website bằng trình duyệt">Web ↗</button>
     <button id="ad-toggle" aria-pressed="false" disabled title="Bộ lọc mạng; chuột phải để cấu hình" aria-label="Bộ lọc mạng"><svg class="sq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4-3 7-8 9-5-2-8-5-8-9V6z M8.5 12l2.3 2.3 4.7-5"/></svg><span id="filter-state" class="sr-only">Lọc</span></button>
+    <button id="mini-toggle" type="button" aria-pressed="false" title="Mini-Player nổi (Alt+M)" aria-label="Mini-Player nổi"><svg class="sq-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><rect x="11" y="11" width="7.5" height="6.5" rx="1.2"/></svg></button>
     <button id="modes" aria-haspopup="menu" title="Tài khoản, Ambient, SponsorBlock và trình phát" aria-label="Chế độ và công cụ"><svg class="sq-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
     <button id="status-indicator" hidden aria-label="Trạng thái" title="Trạng thái"><svg class="sq-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6 M12 16h.01"/></svg></button>
   </div>
   <div class="info"><span id="status" role="status" aria-live="polite">Đang mở…</span><div id="native-controls" hidden><button id="native-toggle" disabled title="Phát / tạm dừng">⏯</button><input id="native-seek" type="range" min="0" max="1" value="0" step="0.5" aria-label="Vị trí phát mpv" disabled><span id="native-time">—</span><input id="native-volume" type="range" min="0" max="100" value="100" aria-label="Âm lượng mpv" disabled></div><span id="plan-label" title="Gói tự khai báo">Gói: chưa xác định</span><span id="audio-focus" title="Chỉ tab đang chọn được phép phát âm thanh">Âm thanh: tab đang mở</span><span id="ad-count" role="button" tabindex="0" aria-label="Cấu hình bộ lọc nội dung"></span><div id="routes" hidden></div></div>
 </header>
+<div id="sq-palette" class="sq-palette" hidden role="dialog" aria-modal="true" aria-label="Bảng lệnh nhanh">
+  <div class="sq-palette-card">
+    <div class="sq-palette-head">
+      <svg class="sq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 21l-4.5-4.5 M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0"/></svg>
+      <input id="sq-palette-input" type="search" autocomplete="off" spellcheck="false" placeholder="Nhập lệnh hoặc chuyển tab… (Esc để đóng)" aria-label="Tìm lệnh nhanh">
+      <kbd>Esc</kbd>
+    </div>
+    <div id="sq-palette-list" class="sq-palette-list" role="listbox"></div>
+  </div>
+</div>
 <div class="startup" aria-hidden="true"><div class="start-icon">▶</div><strong>StreamQuiet</strong><span>Đang chuẩn bị không gian làm việc…</span></div>
 </body></html>
