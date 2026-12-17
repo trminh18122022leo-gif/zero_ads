@@ -1,3 +1,0 @@
-Synthetic video: {'state': 'video', 'profile': 'balanced', 'samples': 37, 'avgCost': 2.4924645423150507, 'drop': 0, 'updateFps': 22.82252433721373, 'mode': 'adaptive', 'active': True}
-PASS: real video sampling, palette transition, Eco, inactive, pause, reduced motion, off.
-PASS: artwork fixture and no repeated pixel read after simulated CORS denial.

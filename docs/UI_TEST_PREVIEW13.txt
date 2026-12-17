@@ -1,1 +1,0 @@
-PASS: V18 rail, Ctrl+K, collection filter, grid/list, 760px layout, 14 routes, save, queue, mock YouTube/Spotify embeds, real WAV decoding/speed, five-band EQ, LRC timing, queue toggles, profile isolation, theme, batch watchlist, archive search and metrics, bulk import with mixed outcomes, archive health, add managed volume and move media; no JS errors

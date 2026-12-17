@@ -1,4 +1,0 @@
-PASS: toolbar_smoke.py (actual source with IPC fixture, including pointer hover/press/release, reduced motion)
-PASS: navigation_smoke.py (actual Hub HTML/JS, bridged local backend)
-PASS: fluid_smoke.py (spring reversal, modal reversal, Escape, elastic edge, reduced motion)
-PASS: cosmetic_smoke.py (synthetic designated sponsored containers, ordinary video unchanged, undo)

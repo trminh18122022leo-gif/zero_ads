@@ -1,2 +1,0 @@
-FAIL: Ghostery required; MODULE_NOT_FOUND
-Run npm.cmd install --no-audit --no-fund.

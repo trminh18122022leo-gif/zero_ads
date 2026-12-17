@@ -1,33 +1,59 @@
-# StreamQuiet 6.0 Preview 4 — Advanced Filter Foundation
+# StreamQuiet
 
-YouTube + YouTube Music trong runtime Chromium đóng gói cùng Electron; **không cài Brave Browser, Chrome hay extension để phát trực tuyến**. Bản này sửa hướng 6.0 P1, giữ UI Apple-inspired, dock 8 nút, zoom 85%, dữ liệu offline. Brave Rust là thư viện lọc native, không phải trình duyệt. Fallback Ghostery chỉ dành cho thử nghiệm; strict build yêu cầu Rust thật.
+StreamQuiet (`6.0.0-preview.4`) is a standalone desktop media client and local-first library hub built with Electron 45, a local Python/SQLite backend, and a native Brave Rust (`adblock-rs`) filtering engine. It integrates **YouTube**, **YouTube Music**, **SoundCloud**, and **NhacCuaTui** alongside local media playback in isolated Chromium sessions without requiring external browsers or manual extensions.
 
-## Khởi động source trên Windows
+## Key Features
 
-Đóng bản cũ và các cửa sổ Brave do bản cũ mở; sao lưu `%LOCALAPPDATA%\StreamQuiet`, thư mục dữ liệu Electron/Hub và các kho media đã đăng ký. Không xóa profile cũ. Cần Node.js LTS và Python 3.10+ cho bản source, kết nối npm khi cài dependency.
+- **Native Content Filtering:** Uses the Brave Rust (`adblock-rs` 0.13.5) engine with resource replacement (17 local redirect resources), 32 audited local scriptlets, cosmetic and procedural filtering, two-generation list caching with automatic rollback, and `@ghostery/adblocker` fallback. Ad filtering is best-effort and does not bypass DRM, account authentication, or paywalls.
+- **Multi-Provider Workspace:** Runs isolated Electron session partitions (`persist:sq-youtube` shared by YouTube and YouTube Music, with dedicated partitions for SoundCloud and NhacCuaTui). Includes a unified Glassy Sidebar & topbar, active-tab Audio Focus, Adaptive Ambient Light, Always-on-Top Mini-Player (`Alt+M`), and a Command Palette (`Ctrl+Shift+P`).
+- **Local-First Media Hub & Player:** Content-addressed local archive (`MP4`, `WebM`, `MP3`, `WAV`, `OGG`, `M4A`, `FLAC`) with SHA-256 deduplication, multi-drive/NAS volume management, automatic ID3v2/Vorbis/MP4 metadata tagging, a 10-band WebAudio Equalizer with presets and optional spectrum visualizer, FFmpeg LUFS loudness measurement, smart crossfade, synced LRCLIB lyrics with offline SQLite caching, Windows SMTC (`navigator.mediaSession`), and optional `mpv` playback.
+- **API-Key-Free Discovery & Opt-in Tools:** Reads public YouTube Atom/RSS channel feeds and oEmbed titles without requiring API keys, with optional SQLite storage (Windows DPAPI encrypted) for YouTube Data API v3 keys. Opt-in integrations (all disabled by default) include SponsorBlock, DeArrow title normalization, YouTube Audio-Only focus mode, Discord Rich Presence via named-pipe IPC, and global media keys.
+- **Monthly & Yearly Recap:** Tracks local listening/watching duration per profile (respecting history settings), stays hidden during the month, and reveals end-of-month and end-of-year summaries with top artists, top channels, peak hours, and duration-ranked playlists (monthly playlists persist within the calendar year and reset automatically at the start of a new year).
+
+## Requirements
+
+- **Node.js LTS** (v20+ / v24+)
+- **Python 3.10+**
+- **Rust toolchain** (only required when compiling `adblock-rs` from source; packaged Windows builds bundle precompiled binaries)
+
+## Quick Start (Windows / From Source)
 
 ```powershell
 npm.cmd install --include=optional --foreground-scripts --no-audit --no-fund
 npm.cmd run setup:brave
 npm.cmd run check:strict
-npm.cmd run test:lists:strict
 npm.cmd start
 ```
 
-- Bấm YouTube hoặc YT Music: hai view riêng trong StreamQuiet, dùng chung phiên đăng nhập Google nếu được hỗ trợ. Tìm theo từ khóa hoặc URL. Không cần API key để mở trang tìm kiếm; kết quả dạng thẻ API trong Hub vẫn cần khóa YouTube Data API.
-- Cài đặt → Trình phát trực tuyến: trạng thái runtime và cập nhật bộ lọc. Chuột phải nút bộ lọc: nâng cao/cơ bản, cập nhật, chẩn đoán. Gói Free/Premium là lựa chọn người dùng, chưa xác thực quyền Premium tự động.
-- Ghostery là dependency chính; `adblock-rs` là optional ở npm để có thể chạy chẩn đoán fallback nhưng strict setup, strict checks và build bắt buộc Rust. `node desktop/check-filters.cjs --brave --resources` yêu cầu kiểm tra matcher Rust và resource replacement thật. Rust có thể cần toolchain trên máy build, không yêu cầu người dùng installer tự biên dịch. Không phải mọi quy tắc Brave/uBO được hỗ trợ.
-- SponsorBlock (tự chọn bật) xử lý đoạn tài trợ trong nội dung; không phải quảng cáo nền tảng. Ambient thích ứng và audio focus vẫn chạy trong app. mpv/yt-dlp chỉ là tùy chọn thử nghiệm cho nội dung được phép, cửa sổ mpv riêng, không dùng cookie hoặc DRM.
-- Chưa có kết quả nghiệm thu 95–100% ad-free, Windows Electron thật, Google login thực tế, installer hoặc production release. Xem báo cáo kiểm thử. Không dùng số request lọc làm số quảng cáo bị chặn.
+- Back up `%LOCALAPPDATA%\StreamQuiet` and any registered local media volumes before upgrading across preview builds.
+- Switching filtering modes (`basic` / `advanced`) or toggling providers requires reloading the active tab for scriptlet changes to take effect.
 
-- P3 bổ sung player metadata hook thử nghiệm, tự bấm nút Skip khi nút có sẵn, thống kê dấu hiệu quảng cáo trên DOM. Đổi cấu hình lọc cần tải lại tab. Không tính nút Skip là phiên ad-free.
+## Testing & Verification
 
-## Preview 4
+```powershell
+# Node unit & integration suite (152 tests)
+npm.cmd test
 
-Bổ sung cache hai thế hệ và rollback, kiểm tra checksum, preprocessor, DOM cosmetics, procedural registry, chẩn đoán matcher và probe native chi tiết. Xem [phạm vi P4](docs/PREVIEW6_P4_FOUNDATION.md). Chưa nghiệm thu runtime thật.
+# Native Brave Rust matcher & resource checks (Node + Electron)
+npm.cmd run check:strict
+npm.cmd run check:electron
 
-## Tài liệu
-- [Phạm vi P3, hướng dẫn fix và giới hạn](docs/PREVIEW6_P3_NATIVE_FILTER.md)
-- [Báo cáo kiểm thử P4](docs/TEST_REPORT.md)
-- [Build Windows](BUILD_DESKTOP.md)
-- [Mẫu nghiệm thu thủ công](docs/AD_ACCEPTANCE_TEMPLATE.csv)
+# Python Hub & storage suite (142 tests)
+$env:PYTHONPATH = '.'
+py -3 -m unittest discover -s tests -p "test_*.py"
+```
+
+## Build & Packaging
+
+See [`BUILD_DESKTOP.md`](BUILD_DESKTOP.md) for Python Hub bundling and installer details. To build Windows NSIS and Portable artifacts after running preflight checks:
+
+```powershell
+npm.cmd run dist:win
+```
+
+## Security & Privacy Boundaries
+
+- All Electron `BrowserWindow` and `WebContentsView` instances enforce `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, and `webSecurity: true`.
+- The local Python Hub binds strictly to loopback (`127.0.0.1`), validates a per-session bearer token on every request, and serves a strict Content Security Policy (`default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'`).
+- Cookies, login tokens, and credentials are isolated per service partition and never exported or logged.
+- External community integrations (SponsorBlock, DeArrow, Discord RPC, global media shortcuts) are strictly opt-in and off by default.

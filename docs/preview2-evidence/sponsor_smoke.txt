@@ -1,1 +1,0 @@
-PASS: real HTML video advanced across fixture sponsor interval, disabled timer; no provider traffic.

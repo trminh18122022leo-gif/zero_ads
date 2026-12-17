@@ -24,3 +24,15 @@ cookies*
 .build-venv/
 build-work/
 runtime/media/
+
+# Internal documentation, engineering reports, and generated diagnostics
+*.md
+!README.md
+!BUILD_DESKTOP.md
+docs/
+AD_ACCEPTANCE_RESULT.json
+RUNTIME_DIAGNOSTICS.json
+
+# Reference design media and local test screenshots
+design/
+screenshots/
