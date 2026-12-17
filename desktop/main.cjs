@@ -8,11 +8,12 @@ const P=require('./policy.cjs');
 const F=require('./audio-focus.cjs');
 const V=require('./ambient-controller.cjs');
 const N=require('./native-online.cjs'), S=require('./sponsor.cjs'), I=require('./mpv-ipc.cjs');
-const DeArrow=require('./dearrow.cjs'), AudioOnly=require('./audio-only.cjs'), DiscordRpc=require('./discord-rpc.cjs');
+const DeArrow=require('./dearrow.cjs'), AudioOnly=require('./audio-only.cjs'), DiscordRpc=require('./discord-rpc.cjs'), RecapTracker=require('./recap-tracker.cjs');
 const sponsor=S.createController();
 const dearrow=DeArrow.createController();
 const audioOnly=AudioOnly.createController();
 const discordRpc=DiscordRpc.createClient();
+const recapTracker=RecapTracker.createTracker({getActive:()=>closing?null:active,getWebContents:id=>views.get(id)?.webContents,onTick:sample=>{const hwc=views.get('hub')?.webContents;if(hwc&&!hwc.isDestroyed())hwc.send('sq:hub-recap-tick',sample);}});
 const nativeSegments=require('./native-segments.cjs').create({seek:end=>nativeOnline.control('seek',end),onStatus:()=>{if(!closing)scheduleStatus();}});let sponsorEnabled=false,sponsorStatus='Tắt',sponsorPath,sponsorSeq=0;
 let dearrowEnabled=false,dearrowStatus='Tắt',dearrowSeq=0,audioOnlyEnabled=false,discordRpcEnabled=false,globalMediaKeysEnabled=false,shellPrefsPath;
 function loadShellPrefs(){shellPrefsPath=path.join(app.getPath('userData'),'shell-preferences.json');try{const d=JSON.parse(fs.readFileSync(shellPrefsPath,'utf8'));dearrowEnabled=d.dearrowEnabled===true;audioOnlyEnabled=d.audioOnlyEnabled===true;discordRpcEnabled=d.discordRpcEnabled===true;globalMediaKeysEnabled=d.globalMediaKeysEnabled===true;}catch{dearrowEnabled=false;audioOnlyEnabled=false;discordRpcEnabled=false;globalMediaKeysEnabled=false;}discordRpc.setEnabled(discordRpcEnabled);}
@@ -138,6 +139,7 @@ function setupMediaKeysAndTray(){
   }catch{}
 }
 function cleanupDesktopShell(){
+  try{recapTracker.stop();}catch{}
   try{discordRpc.dispose();}catch{}
   try{globalShortcut?.unregisterAll?.();}catch{}
   try{if(tray&&!tray.isDestroyed?.())tray.destroy();tray=null;}catch{}
@@ -274,6 +276,6 @@ function warmProviders(){
     }catch{}
   }
 }
-if(locked)app.whenReady().then(()=>{loadRuntime();loadAds();loadAmbient();loadMotion();loadSponsor();loadShellPrefs();warmProviders();void filterEngine.start().catch(()=>{});win=new BrowserWindow({width:1440,height:900,minWidth:720,minHeight:520,backgroundColor:'#0e111a',title:'StreamQuiet',webPreferences:{...prefs,preload:path.join(__dirname,'preload.cjs')}});setupMediaKeysAndTray();win.webContents.on('before-input-event',(event,input)=>{if(input.type!=='keyDown'||fullscreen)return;const k=input.key.toLowerCase();if((input.control||input.meta)&&input.shift&&!input.alt&&k==='p'){event.preventDefault();win.webContents.send('sq:toggle-palette');}else if(input.alt&&!input.control&&!input.meta&&k==='m'){event.preventDefault();toggleMiniMode();}});win.webContents.on('will-navigate',e=>e.preventDefault());win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.on('resize',fit);win.on('minimize',()=>{ambientSuspended=true;refreshAmbient();});win.on('restore',()=>{ambientSuspended=false;refreshAmbient();});win.on('hide',()=>{ambientSuspended=true;refreshAmbient();});win.on('show',()=>{ambientSuspended=false;refreshAmbient();});win.on('leave-full-screen',()=>{fullscreen=false;fit();});win.on('closed',()=>{closing=true;cleanupDesktopShell();filterEngine?.close();nativeOnline.stop();clearTimeout(pendingStatus);clearTimeout(retryTimer);clearTimeout(startTimer);wcById.clear();for(const v of views.values())if(!v.webContents.isDestroyed())v.webContents.close();views.clear();backend?.kill();});win.webContents.setZoomFactor(ZOOM);win.webContents.once('did-finish-load',()=>{win.webContents.setZoomFactor(ZOOM);startHub();send();});void win.loadFile(toolbar);});
+if(locked)app.whenReady().then(()=>{loadRuntime();loadAds();loadAmbient();loadMotion();loadSponsor();loadShellPrefs();warmProviders();void filterEngine.start().catch(()=>{});win=new BrowserWindow({width:1440,height:900,minWidth:720,minHeight:520,backgroundColor:'#0e111a',title:'StreamQuiet',webPreferences:{...prefs,preload:path.join(__dirname,'preload.cjs')}});setupMediaKeysAndTray();recapTracker.start();win.webContents.on('before-input-event',(event,input)=>{if(input.type!=='keyDown'||fullscreen)return;const k=input.key.toLowerCase();if((input.control||input.meta)&&input.shift&&!input.alt&&k==='p'){event.preventDefault();win.webContents.send('sq:toggle-palette');}else if(input.alt&&!input.control&&!input.meta&&k==='m'){event.preventDefault();toggleMiniMode();}});win.webContents.on('will-navigate',e=>e.preventDefault());win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.on('resize',fit);win.on('minimize',()=>{ambientSuspended=true;refreshAmbient();});win.on('restore',()=>{ambientSuspended=false;refreshAmbient();});win.on('hide',()=>{ambientSuspended=true;refreshAmbient();});win.on('show',()=>{ambientSuspended=false;refreshAmbient();});win.on('leave-full-screen',()=>{fullscreen=false;fit();});win.on('closed',()=>{closing=true;cleanupDesktopShell();filterEngine?.close();nativeOnline.stop();clearTimeout(pendingStatus);clearTimeout(retryTimer);clearTimeout(startTimer);wcById.clear();for(const v of views.values())if(!v.webContents.isDestroyed())v.webContents.close();views.clear();backend?.kill();});win.webContents.setZoomFactor(ZOOM);win.webContents.once('did-finish-load',()=>{win.webContents.setZoomFactor(ZOOM);startHub();send();});void win.loadFile(toolbar);});
 app.on('second-instance',()=>{if(win&&!win.isDestroyed()){if(win.isMinimized())win.restore();win.focus();}});
 app.on('window-all-closed',()=>app.quit());app.on('before-quit',()=>{closing=true;cleanupDesktopShell();filterEngine?.close();nativeOnline.stop();clearTimeout(retryTimer);clearTimeout(startTimer);backend?.kill();});

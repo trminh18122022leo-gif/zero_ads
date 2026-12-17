@@ -12,6 +12,7 @@ const { pathToFileURL } = require('node:url');
 const DeArrow = require('./dearrow.cjs');
 const AudioOnly = require('./audio-only.cjs');
 const DiscordRpc = require('./discord-rpc.cjs');
+const RecapTracker = require('./recap-tracker.cjs');
 const Policy = require('./policy.cjs');
 
 test('dearrow prefix, response parsing, lookup cache and controller', async () => {
@@ -314,4 +315,61 @@ test('policy mini-player layout & main.cjs opt-in defaults + mini/palette comman
     win?.emit('closed');
     fs.rmSync(temp, { recursive: true, force: true });
   }
+});
+
+test('recap-tracker canonicalizes URLs, ignores paused/muted/hub and emits active playback ticks', async () => {
+  assert.equal(
+    RecapTracker.canonicalUrl('youtube', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RD&pp=tracking'),
+    'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+  );
+  assert.equal(RecapTracker.canonicalUrl('youtube', 'https://evil.example/watch?v=dQw4w9WgXcQ'), null);
+
+  const sample = RecapTracker.sanitizeSample('music', {
+    playing: true,
+    title: 'Nocturne - YouTube Music',
+    creator: 'Chopin',
+    kind: 'audio',
+    url: 'https://music.youtube.com/watch?v=abcdefghijk&si=xyz',
+  }, 15);
+  assert.deepEqual(sample, {
+    service: 'music',
+    url: 'https://music.youtube.com/watch?v=abcdefghijk',
+    title: 'Nocturne',
+    creator: 'Chopin',
+    kind: 'audio',
+    seconds: 15,
+  });
+
+  const ticks = [];
+  let active = 'youtube';
+  let muted = false;
+  const wc = {
+    isDestroyed: () => false,
+    isAudioMuted: () => muted,
+    executeJavaScriptInIsolatedWorld: async (world) => {
+      assert.equal(world, RecapTracker.WORLD_ID);
+      return { playing: true, title: 'Live Session - YouTube', creator: 'Acoustic Lab', kind: 'video', url: 'https://www.youtube.com/watch?v=zzzzzzzzzzz' };
+    },
+  };
+  const tracker = RecapTracker.createTracker({
+    getActive: () => active,
+    getWebContents: () => wc,
+    onTick: s => ticks.push(s),
+    intervalMs: 15000,
+  });
+
+  await tracker.probeOnce();
+  assert.equal(ticks.length, 1);
+  assert.equal(ticks[0].creator, 'Acoustic Lab');
+
+  // Muted view is ignored
+  muted = true;
+  await tracker.probeOnce();
+  assert.equal(ticks.length, 1);
+
+  // Hub view is ignored
+  muted = false;
+  active = 'hub';
+  await tracker.probeOnce();
+  assert.equal(ticks.length, 1);
 });

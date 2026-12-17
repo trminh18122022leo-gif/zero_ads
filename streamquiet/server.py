@@ -6,7 +6,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlsplit, parse_qs
 from .core import Store, Coordinator, PROVIDERS, search_url, normalize_url, data_dir
 from .live import Live, ProviderError, watch_ids
-from . import archive, ingest, enhance, catalog, native, storage, lyrics, feeds
+from . import archive, ingest, enhance, catalog, native, storage, lyrics, feeds, recap
 
 WEB=Path(__file__).resolve().parent/'web'
 MAX_BODY=5*1024*1024
@@ -54,6 +54,11 @@ def dispatch(store, action, d):
     if action=='channel_rss': return feeds.channel_rss(d.get('channel',''))
     if action=='oembed_title': return feeds.oembed_title(d.get('url',''))
     if action=='lyrics_lookup': return lyrics.search(store,d.get('title',''),d.get('artist',''),d.get('duration'),bool(d.get('force')))
+    if action=='recap_log': return recap.log_session(store,p,d.get('service',''),d.get('url',''),d.get('title',''),d.get('seconds',0),d.get('creator',''),d.get('kind',''))
+    if action=='recap_status': return recap.status(store,p)
+    if action=='recap_summary': return recap.summary(store,p,d.get('scope','monthly'),d.get('year'),d.get('month'))
+    if action=='recap_dismiss': return recap.dismiss(store,p,d.get('scope','monthly'),d.get('periodKey',''))
+    if action=='recap_save_playlist': return recap.save_playlist_to_library(store,p,d.get('scope','monthly'),d.get('year'),d.get('month',0))
     if action=='match_local': return {'items':catalog.match_local(store,p,d['title'],d.get('artist',''))}
     if action=='native_capabilities': return native.capabilities()
     if action=='native_play': return native.play(store,p,d['id'])
@@ -96,7 +101,7 @@ def dispatch(store, action, d):
         store.save(p,d.get('title',''),d['url'],d.get('category','Yêu thích'))
     elif action=='delete': store.delete(p,int(d['id']))
     elif action=='clear_history':
-        store.clear_history(p);catalog.init(store)
+        store.clear_history(p);catalog.init(store);recap.clear_profile(store,p)
         with store.db:store.db.execute('DELETE FROM search_history WHERE profile=?',(p,))
     elif action=='record':
         service,url=normalize_url(d['url']);store.record(p,service,url)
