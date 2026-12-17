@@ -386,8 +386,9 @@
     container.addEventListener('pointerleave',()=>{if(activeCard){resetCard(activeCard);activeCard=null;}},{passive:true});
   }
 
-  function animateCounters(rootEl){
+  function animateCounters(rootEl,opts){
     if(!rootEl)return;
+    const fast=!!opts?.fast;
     const nodes=[...rootEl.querySelectorAll('[data-sq-count]')];
     if(!nodes.length)return;
     nodes.forEach((el,idx)=>{
@@ -405,7 +406,7 @@
         col.appendChild(strip);frag.appendChild(col);
         strip.animate?.(
           [{transform:'translateY(0%)'},{transform:`translateY(-${digit*10}%)`}],
-          {duration:720+dIdx*110,delay:180+idx*85+dIdx*55,easing:'cubic-bezier(.16,1,.3,1)',fill:'forwards'}
+          {duration:fast?300+dIdx*50:540+dIdx*80,delay:fast?20+idx*30+dIdx*25:120+idx*60+dIdx*40,easing:'cubic-bezier(.16,1,.3,1)',fill:'forwards'}
         );
       }
       if(suffix)frag.append(suffix);
@@ -438,29 +439,36 @@
     }
   }
 
-  function choreographEntrance(rootEl){
+  function choreographEntrance(rootEl,opts){
     if(!rootEl||isReduced()||doc.hidden)return;
+    const isNav=opts?.mode==='nav';
     const hero=rootEl.querySelector('.hero');
     if(hero){
       hero.animate?.([
-        {opacity:0,clipPath:'inset(10% 16% 10% 3% round 30px)',filter:'blur(10px)',transform:'translate3d(0,18px,0) scale(.96)'},
+        isNav
+          ?{opacity:0,transform:'translate3d(0,10px,0) scale(.985)'}
+          :{opacity:0,clipPath:'inset(6% 10% 6% 2% round 28px)',filter:'blur(4px)',transform:'translate3d(0,14px,0) scale(.975)'},
         {opacity:1,clipPath:'inset(0% 0% 0% 0% round 24px)',filter:'blur(0px)',transform:'none'}
-      ],{duration:640,easing:'cubic-bezier(.16,1,.3,1)',fill:'both'});
-      const words=hero.querySelectorAll('.sq-word');
-      words.forEach((w,i)=>{
-        w.animate?.([
-          {opacity:0,transform:'translate3d(0,14px,0)',filter:'blur(6px)'},
-          {opacity:1,transform:'none',filter:'blur(0px)'}
-        ],{duration:440,delay:110+i*48,easing:'cubic-bezier(.22,1,.36,1)',fill:'both'});
-      });
+      ],{duration:isNav?280:480,easing:'cubic-bezier(.16,1,.3,1)',fill:'both'});
+      if(!isNav){
+        const words=hero.querySelectorAll('.sq-word');
+        words.forEach((w,i)=>{
+          w.animate?.([
+            {opacity:0,transform:'translate3d(0,10px,0)'},
+            {opacity:1,transform:'none'}
+          ],{duration:340,delay:70+i*36,easing:'cubic-bezier(.22,1,.36,1)',fill:'both'});
+        });
+      }
     }
     const cards=[...rootEl.querySelectorAll('.metric,.sq-chart-card,.dash-right>*,.grid>.tile:nth-child(-n+9),.section:nth-child(-n+6)')];
     cards.forEach((c,i)=>{
-      const delay=140+Math.min(i,8)*65;
+      const delay=isNav?Math.min(i,5)*28:90+Math.min(i,7)*42;
       c.animate?.([
-        {opacity:0,filter:'blur(12px)',clipPath:'inset(4% 4% 8% 4% round 26px)',transform:'translate3d(0,22px,0) scale(.92)'},
-        {opacity:1,filter:'blur(0px)',clipPath:'inset(0% 0% 0% 0% round 24px)',transform:'none'}
-      ],{duration:540,delay,easing:'cubic-bezier(.16,1,.3,1)',fill:'both'});
+        isNav
+          ?{opacity:0,transform:'translate3d(0,10px,0) scale(.986)'}
+          :{opacity:0,filter:'blur(4px)',transform:'translate3d(0,14px,0) scale(.96)'},
+        {opacity:1,filter:'blur(0px)',transform:'none'}
+      ],{duration:isNav?260:400,delay,easing:'cubic-bezier(.16,1,.3,1)',fill:'both'});
     });
   }
 
@@ -502,15 +510,15 @@
       swapFn();playFlip(doc.body);onEntered?.();return;
     }
     exitAnim=screenEl.animate?.([
-      {opacity:1,filter:'blur(0px)',transform:'none'},
-      {opacity:0,filter:'blur(6px)',transform:'translate3d(0,-10px,0) scale(.984)'}
-    ],{duration:145,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'});
+      {opacity:1,transform:'none'},
+      {opacity:0,transform:'translate3d(0,-6px,0) scale(.99)'}
+    ],{duration:105,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'});
     const finish=()=>{
       if(seq!==pageSeq)return;
       exitAnim?.cancel();exitAnim=null;
       swapFn();
       playFlip(doc.body);
-      choreographEntrance(screenEl);
+      choreographEntrance(screenEl,{mode:'nav'});
       onEntered?.();
     };
     if(exitAnim)exitAnim.onfinish=finish;else finish();

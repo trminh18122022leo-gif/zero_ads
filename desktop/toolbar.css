@@ -251,7 +251,7 @@ body.sidebar-expanded .sq-side-search{width:100%;justify-content:flex-start;padd
 body.sidebar-expanded .sq-side-search-text{display:inline;flex:1;text-align:left;font-size:12px;color:rgba(234,240,255,.78);font-weight:500}
 body.sidebar-expanded .sq-side-kbd{
   display:inline-flex;align-items:center;padding:2px 6px;border-radius:7px;
-  font:600 10px/1.2 -apple-system,BlinkMacSystemFont,sans-serif;
+  font:600 10.5px/1.2 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif;
   background:rgba(255,255,255,.15);color:rgba(255,255,255,.88);border:1px solid rgba(255,255,255,.20);
 }
 
@@ -268,7 +268,7 @@ body.sidebar-expanded .rail #nav{justify-items:stretch;gap:5px;padding-right:6px
 .rail .separator span{display:none}
 body.sidebar-expanded .rail .separator{width:auto;height:auto;background:transparent;margin:10px 12px 3px;overflow:visible}
 body.sidebar-expanded .rail .separator span{
-  display:block;font-size:10px;font-weight:700;letter-spacing:1.25px;text-transform:uppercase;color:rgba(220,228,248,.62);
+  display:block;font-size:10.5px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:rgba(220,228,248,.66);
 }
 
 .rail button{
@@ -296,7 +296,8 @@ body.sidebar-expanded .rail button:not([aria-selected=true]){
   transition:transform 220ms var(--sq-ease-spring);
 }
 .rail button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
-.rail button .provider-logo{stroke:none;stroke-width:1.55;filter:drop-shadow(0 2px 3px rgba(0,0,0,.32))}
+.rail button .provider-logo{width:22px;height:22px;stroke:none;stroke-width:1.55;filter:drop-shadow(0 2px 3px rgba(0,0,0,.32))}
+.rail button[data-id="youtube"] .provider-logo{transform:scale(1.1)}
 .rail button .nav-label{
   font-size:13px;font-weight:560;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   transition:opacity 240ms var(--sq-ease-fluid),transform 300ms var(--sq-ease-fluid),color 180ms ease;
@@ -373,11 +374,11 @@ body.sidebar-expanded .sq-side-profile-meta{max-width:140px;opacity:1;transform:
   position:relative;z-index:2;
   display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 4px 14px;
   border-radius:22px;background:transparent;color:#171923;
-  opacity:0;pointer-events:none;overflow:hidden;
+  opacity:0;visibility:hidden;pointer-events:none;overflow:hidden;
   transform:translate3d(14px,0,0) scaleX(.6);transform-origin:100% 50%;
-  transition:opacity 280ms var(--sq-ease-fluid),transform 420ms var(--sq-ease-morph);
+  transition:opacity 260ms var(--sq-ease-fluid),transform 400ms var(--sq-ease-morph),visibility 0s linear 280ms;
 }
-body.sidebar-expanded .sq-side-utility{opacity:1;pointer-events:auto;transform:none}
+body.sidebar-expanded .sq-side-utility{opacity:1;visibility:visible;pointer-events:auto;transform:none;transition:opacity 280ms var(--sq-ease-fluid),transform 420ms var(--sq-ease-morph),visibility 0s linear 0s}
 .sq-util-btn{
   width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;cursor:pointer;
   display:grid;place-items:center;background:transparent;color:#2b3146;
@@ -400,8 +401,8 @@ body.sidebar-expanded .sq-util-btn:nth-child(5){transition-delay:240ms}
 .sq-util-bottom{margin-top:auto}
 .sq-util-vertical-label{
   writing-mode:vertical-rl;transform:rotate(180deg);
-  font-size:9.5px;font-weight:750;letter-spacing:1.8px;text-transform:uppercase;
-  color:rgba(48,58,86,.52);margin-top:8px;user-select:none;
+  font-size:10.5px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;
+  color:rgba(48,58,86,.58);margin-top:8px;user-select:none;
 }
 
 /* Floating Apple Liquid Glass Tooltip */
@@ -424,13 +425,43 @@ body.sidebar-expanded .sq-util-btn:nth-child(5){transition-delay:240ms}
 @media(max-width:899px){
   :root{--rail-width:68px}
   aside#sidebar.sq-sidebar-shell{width:54px;left:5px;padding:6px 4px;border-radius:26px}
-  body.sidebar-expanded aside#sidebar.sq-sidebar-shell{width:264px}
-  body:not(.sidebar-expanded) .rail button{width:32px;height:32px;min-height:32px}
+  body.sidebar-expanded aside#sidebar.sq-sidebar-shell{width:264px;padding:8px 6px 8px 8px}
+  body:not(.sidebar-expanded) .rail button{width:34px;height:34px;min-height:34px}
   .rail button svg{width:18px;height:18px}
+  .rail button .provider-logo{width:20px;height:20px}
   header{padding-inline:7px}.dock button[data-action=forward]{display:none}
   .controls form select{max-width:88px}.controls form input{font-size:12.5px}
 }
 @media(max-width:740px){.wordmark{display:none}#native-controls #native-volume{display:none}}
+@media(max-height:760px){
+  .sq-side-main{gap:2px;padding:0}
+  .sq-side-top{gap:4px;padding:0 0 2px}
+  .sq-side-brand{min-height:34px;padding:2px 4px}
+  .sq-brand-orb,.sq-side-avatar{width:30px;height:30px;font-size:11px}
+  .sq-side-search{height:30px;min-height:30px;width:30px}
+  .rail #nav{gap:2px;padding:2px 0}
+  body.sidebar-expanded .rail #nav{gap:3px}
+  body:not(.sidebar-expanded) .rail button{width:32px;height:32px;min-height:32px}
+  body.sidebar-expanded .rail button{height:34px;min-height:34px;padding:0 12px 0 10px;border-radius:13px}
+  .rail .separator{margin:3px auto}
+  body.sidebar-expanded .rail .separator{margin:6px 10px 2px}
+  .sq-side-dots{padding:2px 0;gap:4px}
+  .sq-side-profile{min-height:34px;padding:3px;margin-top:2px}
+  .sq-side-utility{gap:4px;padding:6px 3px 8px}
+  .sq-util-btn{width:30px;height:30px;min-height:30px}
+}
+@media(max-height:640px){
+  .sq-side-search{display:none}
+  .sq-side-dots{display:none}
+  body:not(.sidebar-expanded) .rail button{width:30px;height:29px;min-height:29px}
+  body.sidebar-expanded .rail button{height:31px;min-height:31px;font-size:12.5px}
+  .rail button svg{width:17px;height:17px}
+  .rail button .provider-logo{width:19px;height:19px}
+  .sq-side-brand{min-height:30px}
+  .sq-brand-orb,.sq-side-avatar{width:28px;height:28px}
+  .sq-side-profile{min-height:30px;padding:2px 6px}
+  .sq-util-vertical-label{display:none}
+}
 
 /* Accessible Reduced Motion: honors user toggle OR OS setting when Fluid Mode is not explicitly active */
 @media(prefers-reduced-motion:reduce){

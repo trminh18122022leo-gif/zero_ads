@@ -538,6 +538,8 @@ function runBraveScriptletCalls(calls) {
   // to avoid stacking 8+ nested fetch wrappers on YouTube.
   const fetchPruneRules = [];
   const fetchReplaceRules = [];
+  const fetchXmlRules = [];
+  const fetchM3uRules = [];
   let unifiedFetchInstalled = false;
   function ensureUnifiedFetch() {
     if (unifiedFetchInstalled || typeof globalThis.fetch !== 'function') return;
@@ -549,19 +551,51 @@ function runBraveScriptletCalls(calls) {
         const p = Reflect.apply(t, thisArg, a);
         const matchPrunes = fetchPruneRules.filter(r => !r.urlMatch || matches(reqUrl, r.urlMatch));
         const matchReplaces = fetchReplaceRules.filter(r => !r.urlSpec || matches(reqUrl, r.urlSpec));
-        if (!matchPrunes.length && !matchReplaces.length) return p;
+        const matchXmls = fetchXmlRules.filter(r => !r.urlFilter || matches(reqUrl, r.urlFilter));
+        const matchM3us = fetchM3uRules.filter(r => !r.urlFilter || matches(reqUrl, r.urlFilter));
+        if (!matchPrunes.length && !matchReplaces.length && !matchXmls.length && !matchM3us.length) return p;
         return p.then(resp => {
           if (!resp || typeof resp !== 'object') return resp;
           const mUrl = resp.url || reqUrl;
           const activePrunes = matchPrunes.filter(r => !r.urlMatch || matches(mUrl, r.urlMatch));
           const activeReplaces = matchReplaces.filter(r => !r.urlSpec || matches(mUrl, r.urlSpec));
-          if (!activePrunes.length && !activeReplaces.length) return resp;
+          const activeXmls = matchXmls.filter(r => !r.urlFilter || matches(mUrl, r.urlFilter));
+          const activeM3us = matchM3us.filter(r => !r.urlFilter || matches(mUrl, r.urlFilter));
+          if (!activePrunes.length && !activeReplaces.length && !activeXmls.length && !activeM3us.length) return resp;
           const origJson = resp.json.bind(resp), origText = resp.text.bind(resp);
           const applyText = txt => {
             if (typeof txt !== 'string' || !txt) return txt;
             let cur = txt;
             for (const r of activeReplaces) {
               cur = r.re ? cur.replace(r.re, r.rawRep) : (cur.includes(r.rawPat) ? cur.split(r.rawPat).join(r.rawRep) : cur);
+            }
+            if (activeXmls.length && cur.trim().startsWith('<') && typeof DOMParser !== 'undefined') {
+              for (const r of activeXmls) {
+                if (r.needle && !matches(cur, r.needle)) continue;
+                try {
+                  const doc = new DOMParser().parseFromString(cur, 'text/xml');
+                  if (!doc.querySelector('parsererror')) {
+                    const els = doc.querySelectorAll(r.selector);
+                    if (els.length) {
+                      els.forEach(el => el.remove());
+                      cur = new XMLSerializer().serializeToString(doc);
+                    }
+                  }
+                } catch {}
+              }
+            }
+            if (activeM3us.length && cur.includes('#EXTM3U')) {
+              for (const r of activeM3us) {
+                const lines = cur.split(/\r?\n/), out = [];
+                for (let i = 0; i < lines.length; i++) {
+                  if (matches(lines[i], r.pattern)) {
+                    if (lines[i].startsWith('#EXTINF') && i + 1 < lines.length && !lines[i + 1].startsWith('#')) i++;
+                    continue;
+                  }
+                  out.push(lines[i]);
+                }
+                cur = out.join('\n');
+              }
             }
             if (activePrunes.length) {
               try {
@@ -872,6 +906,60 @@ function runBraveScriptletCalls(calls) {
     sqBraveYtSpeedFix() {
       // Preserved as catalog-registered no-op inside player-filter-preload to obey media-rate immutability invariant.
     },
+    sqSetLocalStorage(key, value) {
+      if (typeof key !== 'string' || !key) return;
+      const v = String(value ?? '');
+      try {
+        if (v === '$remove$') localStorage.removeItem(key);
+        else if (['true', 'false', '0', '1', 'null', 'undefined', 'yes', 'no', 'on', 'off', 'accepted', 'rejected', ''].includes(v) || /^-?\d{1,6}$/.test(v)) {
+          localStorage.setItem(key, v);
+        }
+      } catch {}
+    },
+    sqSetSessionStorage(key, value) {
+      if (typeof key !== 'string' || !key) return;
+      const v = String(value ?? '');
+      try {
+        if (v === '$remove$') sessionStorage.removeItem(key);
+        else if (['true', 'false', '0', '1', 'null', 'undefined', 'yes', 'no', 'on', 'off', 'accepted', 'rejected', ''].includes(v) || /^-?\d{1,6}$/.test(v)) {
+          sessionStorage.setItem(key, v);
+        }
+      } catch {}
+    },
+    sqPreventElSrc(tagName, match) {
+      if (!tagName || !match) return;
+      const tag = String(tagName).toLowerCase();
+      const ctor = tag === 'script' ? globalThis.HTMLScriptElement
+        : tag === 'iframe' ? globalThis.HTMLIFrameElement
+        : tag === 'img' ? globalThis.HTMLImageElement : null;
+      if (!ctor || !ctor.prototype) return;
+      const desc = Object.getOwnPropertyDescriptor(ctor.prototype, 'src');
+      if (!desc || !desc.configurable || typeof desc.set !== 'function') return;
+      Object.defineProperty(ctor.prototype, 'src', {
+        ...desc,
+        set(v) {
+          if (matches(String(v || ''), match)) return;
+          return desc.set.call(this, v);
+        },
+      });
+    },
+    sqXmlPrune(selector, needle, urlFilter) {
+      if (!selector || typeof globalThis.fetch !== 'function') return;
+      fetchXmlRules.push({ selector: String(selector), needle: needle || '', urlFilter: urlFilter || '' });
+      ensureUnifiedFetch();
+    },
+    sqM3uPrune(pattern, urlFilter) {
+      if (!pattern || typeof globalThis.fetch !== 'function') return;
+      fetchM3uRules.push({ pattern: String(pattern), urlFilter: urlFilter || '' });
+      ensureUnifiedFetch();
+    },
+    sqNoBab() {
+      try {
+        if (typeof Document !== 'undefined' && Document.prototype && 'interestCohort' in Document.prototype) {
+          Object.defineProperty(Document.prototype, 'interestCohort', { configurable: true, value: () => Promise.reject(new Error('disabled')) });
+        }
+      } catch {}
+    },
   };
 
   let applied = 0;
@@ -888,14 +976,22 @@ function runBraveScriptletCalls(calls) {
 // Preload is also tested in a Node VM. Sandboxed Electron does not require local modules here.
 if (typeof process !== 'undefined' && process.versions?.electron) {
   const { contextBridge, ipcRenderer } = require('electron');
-  const hosts = ['www.youtube.com', 'youtube.com', 'm.youtube.com', 'music.youtube.com'];
-  if (process.isMainFrame && location.protocol === 'https:' && hosts.includes(location.hostname) && !location.port) {
+  const ytHosts = ['www.youtube.com', 'youtube.com', 'm.youtube.com', 'music.youtube.com'];
+  const providerHosts = [
+    ...ytHosts,
+    'soundcloud.com', 'www.soundcloud.com', 'm.soundcloud.com', 'on.soundcloud.com',
+    'nhaccuatui.com', 'www.nhaccuatui.com', 'm.nhaccuatui.com',
+  ];
+  if (process.isMainFrame && location.protocol === 'https:' && providerHosts.includes(location.hostname) && !location.port) {
+    const isYoutube = ytHosts.includes(location.hostname);
     let policy;
     try { policy = ipcRenderer.sendSync('sq:player-filter-policy'); } catch {}
     let hook = false;
     let scriptletActive = false;
     if (policy?.enabled) {
-      try { hook = contextBridge.executeInMainWorld({ func: installPlayerFilter }) === true; } catch {}
+      if (isYoutube) {
+        try { hook = contextBridge.executeInMainWorld({ func: installPlayerFilter }) === true; } catch {}
+      }
       // Execute locally audited Brave Rust authorized scriptlet calls synchronously at document_start.
       // Zero eval, zero inline <script> tags, 100% CSP & Trusted-Types compatible.
       if (Array.isArray(policy.scriptletCalls) && policy.scriptletCalls.length > 0) {
@@ -905,36 +1001,38 @@ if (typeof process !== 'undefined' && process.versions?.electron) {
         } catch {}
       }
     }
-    // Count observable ad episodes, and click only YouTube's own available skip button.
-    // Never speed up, seek, or mute normal media; never count skip as ad-free.
     let seen = false, episode = 0, skipCount = 0, lastButton = null, lastClick = 0;
     const publish = () => ipcRenderer.send('sq:player-filter-status', { hook, scriptletActive, episode, skipCount });
     publish();
-    const inspect = () => {
-      if (document.visibilityState === 'hidden') return;
-      const player = document.querySelector('#movie_player,.html5-video-player');
-      const ad = !!player && (player.classList.contains('ad-showing') || player.classList.contains('ad-interrupting'));
-      if (ad && !seen) {
-        episode++;
+    if (isYoutube) {
+      // Count observable ad episodes, and click only YouTube's own available skip button.
+      // Never speed up, seek, or mute normal media; never count skip as ad-free.
+      const inspect = () => {
+        if (document.visibilityState === 'hidden') return;
+        const player = document.querySelector('#movie_player,.html5-video-player');
+        const ad = !!player && (player.classList.contains('ad-showing') || player.classList.contains('ad-interrupting'));
+        if (ad && !seen) {
+          episode++;
+          publish();
+        }
+        seen = ad;
+        if (!ad) {
+          lastButton = null;
+          return;
+        }
+        if (!policy?.enabled) return;
+        const button = player.querySelector('button.ytp-ad-skip-button,button.ytp-ad-skip-button-modern,button.ytp-skip-ad-button');
+        if (!button || button.disabled || button.getAttribute('aria-disabled') === 'true' || !button.getClientRects().length || (button === lastButton && Date.now() - lastClick < 2000)) {
+          return;
+        }
+        lastButton = button;
+        lastClick = Date.now();
+        button.click();
+        skipCount++;
         publish();
-      }
-      seen = ad;
-      if (!ad) {
-        lastButton = null;
-        return;
-      }
-      if (!policy?.enabled) return;
-      const button = player.querySelector('button.ytp-ad-skip-button,button.ytp-ad-skip-button-modern,button.ytp-skip-ad-button');
-      if (!button || button.disabled || button.getAttribute('aria-disabled') === 'true' || !button.getClientRects().length || (button === lastButton && Date.now() - lastClick < 2000)) {
-        return;
-      }
-      lastButton = button;
-      lastClick = Date.now();
-      button.click();
-      skipCount++;
-      publish();
-    };
-    const timer = setInterval(inspect, 500);
-    window.addEventListener('pagehide', () => clearInterval(timer), { once: true });
+      };
+      const timer = setInterval(inspect, 500);
+      window.addEventListener('pagehide', () => clearInterval(timer), { once: true });
+    }
   }
 }

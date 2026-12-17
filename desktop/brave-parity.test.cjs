@@ -453,8 +453,50 @@ test('App exit regression: destroying WebContents when view.webContents becomes 
     assert.ok(preconnects.some(([, u]) => u === 'https://www.nhaccuatui.com'), 'must preconnect NhacCuaTui');
     ipcMain.emit('sq:command', { sender: win.webContents, senderFrame: { url: win.webContents.url } }, { action: 'select', id: 'soundcloud' });
     assert.equal(views.length, 1);
+    assert.ok(String(views[0].options?.webPreferences?.preload || '').endsWith('player-filter-preload.cjs'), 'SoundCloud must receive player-filter-preload.cjs');
     assert.doesNotThrow(() => win.emit('closed'));
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
   }
+});
+
+test('Package B: expanded scriptlet catalog (32 entries) compiles and runs storage/m3u/src-guard safely', async () => {
+  const lib = Brave.nativeAdapter(require('adblock-rs'));
+  const engine = lib.FiltersEngine.parse([
+    {
+      text: [
+        'soundcloud.com##+js(set-local-storage-item, sq_ad_dismissed, true)',
+        'nhaccuatui.com##+js(m3u-prune, ad_segment, playlist.m3u8)',
+        'nhaccuatui.com##+js(adjust-setTimeout, adTick, 1000)',
+      ].join('\n'),
+      permissions: Scriptlets.PERMISSIONS.STANDARD,
+    },
+  ]);
+  assert.ok(Scriptlets.SCRIPTLETS.length >= 32);
+  const scCalls = Scriptlets.extractTypedCalls(engine.urlCosmeticResources('https://soundcloud.com/discover').injectedScript);
+  assert.ok(scCalls.some(c => c.fn === 'sqSetLocalStorage' && c.args[0] === 'sq_ad_dismissed'));
+  const nctCalls = Scriptlets.extractTypedCalls(engine.urlCosmeticResources('https://www.nhaccuatui.com/bai-hat/test.html').injectedScript);
+  assert.ok(nctCalls.some(c => c.fn === 'sqM3uPrune' && c.args[0] === 'ad_segment'));
+  assert.ok(nctCalls.some(c => c.fn === 'sqNanoStb' && c.args[0] === 'adTick'));
+
+  const store = new Map();
+  const sampleM3u = '#EXTM3U\n#EXTINF:6,ad_segment\nhttps://cdn.example/ad.ts\n#EXTINF:10,main_track\nhttps://cdn.example/track.ts';
+  const baseFetch = () => Promise.resolve({ url: 'https://www.nhaccuatui.com/playlist.m3u8', text: () => Promise.resolve(sampleM3u), json: () => Promise.resolve({}) });
+  const ctx = vm.createContext({
+    URL,
+    fetch: baseFetch,
+    localStorage: { setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) },
+  });
+  vm.runInContext(preloadSource, ctx);
+  const ran = vm.runInContext(`runBraveScriptletCalls([
+    { fn: 'sqSetLocalStorage', args: ['sq_ad_dismissed', 'true'] },
+    { fn: 'sqSetLocalStorage', args: ['sq_blocked_arbitrary', 'malicious_payload()'] },
+    { fn: 'sqM3uPrune', args: ['ad_segment', 'playlist.m3u8'] }
+  ])`, ctx);
+  assert.equal(ran, 3);
+  assert.equal(store.get('sq_ad_dismissed'), 'true');
+  assert.equal(store.has('sq_blocked_arbitrary'), false);
+  const cleaned = await (await ctx.fetch('https://www.nhaccuatui.com/playlist.m3u8')).text();
+  assert.ok(!cleaned.includes('ad_segment') && !cleaned.includes('ad.ts'));
+  assert.ok(cleaned.includes('main_track') && cleaned.includes('track.ts'));
 });

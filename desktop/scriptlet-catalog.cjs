@@ -343,7 +343,7 @@ const SCRIPTLETS = [
   },
   {
     name: 'nano-setTimeout-booster.js',
-    aliases: ['nano-stb.js'],
+    aliases: ['nano-stb.js', 'adjust-setTimeout.js', 'ubo-adjust-setTimeout.js'],
     permission: PERMISSIONS.STANDARD,
     dependencies: ['sq-helpers.fn'],
     body: `function sqNanoStb(needle, delay, boost) {
@@ -364,7 +364,7 @@ const SCRIPTLETS = [
   },
   {
     name: 'nano-setInterval-booster.js',
-    aliases: ['nano-sib.js'],
+    aliases: ['nano-sib.js', 'adjust-setInterval.js', 'ubo-adjust-setInterval.js'],
     permission: PERMISSIONS.STANDARD,
     dependencies: ['sq-helpers.fn'],
     body: `function sqNanoSib(needle, delay, boost) {
@@ -1036,6 +1036,142 @@ const SCRIPTLETS = [
       if (v && lastRate !== 1 && v.playbackRate === 1) v.playbackRate = lastRate;
     } catch {}
   }, { passive: true });
+}`
+  },
+  {
+    name: 'set-local-storage-item.js',
+    aliases: ['ubo-set-local-storage-item.js'],
+    permission: PERMISSIONS.STANDARD,
+    dependencies: [],
+    body: `function sqSetLocalStorage(key, value) {
+  if (typeof key !== 'string' || !key) return;
+  const v = String(value ?? '');
+  try {
+    if (v === '$remove$') localStorage.removeItem(key);
+    else if (['true', 'false', '0', '1', 'null', 'undefined', 'yes', 'no', 'on', 'off', 'accepted', 'rejected', ''].includes(v) || /^-?\\d{1,6}$/.test(v)) {
+      localStorage.setItem(key, v);
+    }
+  } catch {}
+}`
+  },
+  {
+    name: 'set-session-storage-item.js',
+    aliases: ['ubo-set-session-storage-item.js'],
+    permission: PERMISSIONS.STANDARD,
+    dependencies: [],
+    body: `function sqSetSessionStorage(key, value) {
+  if (typeof key !== 'string' || !key) return;
+  const v = String(value ?? '');
+  try {
+    if (v === '$remove$') sessionStorage.removeItem(key);
+    else if (['true', 'false', '0', '1', 'null', 'undefined', 'yes', 'no', 'on', 'off', 'accepted', 'rejected', ''].includes(v) || /^-?\\d{1,6}$/.test(v)) {
+      sessionStorage.setItem(key, v);
+    }
+  } catch {}
+}`
+  },
+  {
+    name: 'prevent-element-src-loading.js',
+    aliases: ['ubo-prevent-element-src-loading.js'],
+    permission: PERMISSIONS.STANDARD,
+    dependencies: ['sq-helpers.fn'],
+    body: `function sqPreventElSrc(tagName, match) {
+  if (!tagName || !match) return;
+  const tag = String(tagName).toLowerCase();
+  const ctor = tag === 'script' ? globalThis.HTMLScriptElement
+    : tag === 'iframe' ? globalThis.HTMLIFrameElement
+    : tag === 'img' ? globalThis.HTMLImageElement : null;
+  if (!ctor || !ctor.prototype) return;
+  const desc = Object.getOwnPropertyDescriptor(ctor.prototype, 'src');
+  if (!desc || !desc.configurable || typeof desc.set !== 'function') return;
+  Object.defineProperty(ctor.prototype, 'src', {
+    ...desc,
+    set(v) {
+      if (sqMatchesPattern(String(v || ''), match)) return;
+      return desc.set.call(this, v);
+    }
+  });
+}`
+  },
+  {
+    name: 'xml-prune.js',
+    aliases: ['ubo-xml-prune.js'],
+    permission: PERMISSIONS.STANDARD,
+    dependencies: ['sq-helpers.fn'],
+    body: `function sqXmlPrune(selector, needle, urlFilter) {
+  if (!selector || typeof globalThis.fetch !== 'function' || typeof DOMParser === 'undefined') return;
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = new Proxy(origFetch, {
+    apply(t, thisArg, a) {
+      const reqUrl = typeof a[0] === 'string' ? a[0] : (a[0] && a[0].url) || '';
+      const p = Reflect.apply(t, thisArg, a);
+      if (urlFilter && !sqMatchesPattern(reqUrl, urlFilter)) return p;
+      return p.then(resp => {
+        if (!resp || typeof resp.text !== 'function') return resp;
+        const origText = resp.text.bind(resp);
+        resp.text = () => origText().then(txt => {
+          if (typeof txt !== 'string' || !txt.trim().startsWith('<')) return txt;
+          if (needle && !sqMatchesPattern(txt, needle)) return txt;
+          try {
+            const doc = new DOMParser().parseFromString(txt, 'text/xml');
+            if (doc.querySelector('parsererror')) return txt;
+            const els = doc.querySelectorAll(selector);
+            if (!els.length) return txt;
+            els.forEach(el => el.remove());
+            return new XMLSerializer().serializeToString(doc);
+          } catch { return txt; }
+        });
+        return resp;
+      });
+    }
+  });
+}`
+  },
+  {
+    name: 'm3u-prune.js',
+    aliases: ['ubo-m3u-prune.js'],
+    permission: PERMISSIONS.STANDARD,
+    dependencies: ['sq-helpers.fn'],
+    body: `function sqM3uPrune(pattern, urlFilter) {
+  if (!pattern || typeof globalThis.fetch !== 'function') return;
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = new Proxy(origFetch, {
+    apply(t, thisArg, a) {
+      const reqUrl = typeof a[0] === 'string' ? a[0] : (a[0] && a[0].url) || '';
+      const p = Reflect.apply(t, thisArg, a);
+      if (urlFilter && !sqMatchesPattern(reqUrl, urlFilter)) return p;
+      return p.then(resp => {
+        if (!resp || typeof resp.text !== 'function') return resp;
+        const origText = resp.text.bind(resp);
+        resp.text = () => origText().then(txt => {
+          if (typeof txt !== 'string' || !txt.includes('#EXTM3U')) return txt;
+          const lines = txt.split(/\\r?\\n/), out = [];
+          for (let i = 0; i < lines.length; i++) {
+            if (sqMatchesPattern(lines[i], pattern)) {
+              if (lines[i].startsWith('#EXTINF') && i + 1 < lines.length && !lines[i + 1].startsWith('#')) i++;
+              continue;
+            }
+            out.push(lines[i]);
+          }
+          return out.join('\\n');
+        });
+        return resp;
+      });
+    }
+  });
+}`
+  },
+  {
+    name: 'no-floc.js',
+    aliases: ['ubo-no-floc.js', 'nobab.js', 'prevent-bab.js', 'bab-defuser.js'],
+    permission: PERMISSIONS.STANDARD,
+    dependencies: [],
+    body: `function sqNoBab() {
+  try {
+    if (typeof Document !== 'undefined' && Document.prototype && 'interestCohort' in Document.prototype) {
+      Object.defineProperty(Document.prototype, 'interestCohort', { configurable: true, value: () => Promise.reject(new Error('disabled')) });
+    }
+  } catch {}
 }`
   },
 ];

@@ -69,8 +69,6 @@ function protectedRequest(d) {
       h === '[::1]' ||
       [
         'accounts.google.com',
-        'accounts.spotify.com',
-        'api.spotify.com',
         'oauth2.googleapis.com',
         'www.googleapis.com',
         'googlevideo.com',
@@ -78,11 +76,6 @@ function protectedRequest(d) {
         'secure.soundcloud.com',
         'nixcdn.com',
         'id.nhaccuatui.com',
-        'scdn.co',
-        'spotifycdn.com',
-        'spotifycdn.net',
-        'audio-ak-spotify-com.akamaized.net',
-        'audio4-ak-spotify-com.akamaized.net',
       ].some(x => h === x || h.endsWith('.' + x))
     );
   } catch {
