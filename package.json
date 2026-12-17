@@ -1,6 +1,6 @@
 {
   "name": "streamquiet-desktop",
-  "version": "6.0.0-preview.4",
+  "version": "1.0.0",
   "private": true,
   "description": "StreamQuiet standalone media client with internal Chromium runtime",
   "main": "desktop/main.cjs",
@@ -37,6 +37,7 @@
     },
     "files": [
       "desktop/**/*",
+      "assets/**/*",
       "!desktop/*.test.cjs",
       "!desktop/local-fixture-test.cjs",
       "!desktop/acceptance-runner.cjs",
@@ -74,7 +75,8 @@
     },
     "asarUnpack": [
       "**/*.node",
-      "**/adblock-rs/**"
+      "**/adblock-rs/**",
+      "assets/icon.ico"
     ]
   },
   "optionalDependencies": {

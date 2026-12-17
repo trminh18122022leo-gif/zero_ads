@@ -1,4 +1,4 @@
-# Build Windows x64 — StreamQuiet 6.0 P4
+# Build Windows x64 — StreamQuiet 1.0.0
 
 Máy build cần Windows x64, Node.js LTS, Python 3.10+, internet npm/pip. Native Rust addon yêu cầu Rust/Cargo/MSVC Build Tools nếu phải biên dịch từ source. Người dùng bộ cài không cần cài Brave, Python hay Node riêng.
 
@@ -10,8 +10,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\BUILD_DESKTOP_WINDOWS.ps1
 
 Script test Python/JS, chạy strict setup, kiểm tra native matcher và resource trực tiếp trong Node và Electron, tạo backend PyInstaller, đóng gói NSIS và portable, lập SHA256SUMS. Không tự ghi đè artifact cũ. Media binaries là tùy chọn; nếu được staging phải xác minh manifest. Đường dẫn dự kiến (chỉ sau build thành công):
 
-- `release/StreamQuiet-6.0.0-preview.4-Setup-x64.exe`
-- `release/StreamQuiet-6.0.0-preview.4-Portable-x64.exe`
+- `release/StreamQuiet-1.0.0-Setup-x64.exe`
+- `release/StreamQuiet-1.0.0-Portable-x64.exe`
 - `release/SHA256SUMS.txt`
 
 ## Bổ sung yêu cầu media và chữ ký (không phải bằng chứng production)

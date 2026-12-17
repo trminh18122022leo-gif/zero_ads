@@ -119,7 +119,7 @@ function setupMediaKeysAndTray(){
     const iconPath=path.join(root,'assets','icon.ico');
     if(!Tray||!fs.existsSync(iconPath))return;
     tray=new Tray(iconPath);
-    tray.setToolTip('StreamQuiet 6.0');
+    tray.setToolTip('StreamQuiet 1.0.0');
     const toggleShow=()=>{if(!win||win.isDestroyed())return;if(win.isVisible()&&!win.isMinimized()){win.hide();}else{win.show();win.restore();win.focus();}};
     tray.on('click',toggleShow);
     tray.setContextMenu(Menu.buildFromTemplate([

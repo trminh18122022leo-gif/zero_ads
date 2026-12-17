@@ -1,6 +1,6 @@
 # StreamQuiet
 
-StreamQuiet (`6.0.0-preview.4`) is a standalone desktop media client and local-first library hub built with Electron 45, a local Python/SQLite backend, and a native Brave Rust (`adblock-rs`) filtering engine. It integrates **YouTube**, **YouTube Music**, **SoundCloud**, and **NhacCuaTui** alongside local media playback in isolated Chromium sessions without requiring external browsers or manual extensions.
+StreamQuiet (`1.0.0`) is a standalone desktop media client and local-first library hub built with Electron 45, a local Python/SQLite backend, and a native Brave Rust (`adblock-rs`) filtering engine. It integrates **YouTube**, **YouTube Music**, **SoundCloud**, and **NhacCuaTui** alongside local media playback in isolated Chromium sessions without requiring external browsers or manual extensions.
 
 ## Key Features
 
